@@ -94,7 +94,12 @@ export default function ManageUsers() {
 
   function openEdit(u: UserRow) {
     setEditTarget(u);
-    setEditForm({ name: u.name, email: u._rawEmail ?? u.email, phone: u._rawPhone ?? u.phone ?? "", password: "", designation: u.designation ?? "", dept: u.dept ?? "" });
+    // _rawEmail/_rawPhone can legitimately be null (no phone on file) — fall back to the
+    // masked display value only when the raw field wasn't sent at all, never when it's null,
+    // otherwise the masked placeholder ("—") gets written back as the real value on save.
+    const email = "_rawEmail" in u ? (u._rawEmail ?? u.email) : u.email;
+    const phone = "_rawPhone" in u ? (u._rawPhone ?? "") : (u.phone ?? "");
+    setEditForm({ name: u.name, email, phone, password: "", designation: u.designation ?? "", dept: u.dept ?? "" });
     setEditError("");
     setEditShowPassword(false);
   }
