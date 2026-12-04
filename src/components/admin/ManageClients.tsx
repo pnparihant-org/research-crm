@@ -28,6 +28,16 @@ export default function ManageClients() {
   const [search, setSearch]          = useState("");
   const [filterCat, setFilterCat]    = useState<string>("all");
 
+  // Category sections are collapsed by default; searching or filtering to one category opens them.
+  const [openCats, setOpenCats] = useState<Set<string>>(new Set());
+  const isOpen = (key: string) => !!search || filterCat !== "all" || openCats.has(key);
+  const toggleCat = (key: string) =>
+    setOpenCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+
   // Category management panel
   const [showCatPanel, setShowCatPanel] = useState(false);
   const [newCatName, setNewCatName]     = useState("");
@@ -455,12 +465,20 @@ export default function ManageClients() {
               const colorCls = COLOR_PALETTE[categories.findIndex((c) => c.name === cat) % COLOR_PALETTE.length] ?? "bg-gray-50 text-gray-600 border-gray-200";
               return (
                 <div key={cat} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleCat(cat)}
+                    aria-expanded={isOpen(cat)}
+                    className={`w-full px-5 py-3.5 flex items-center gap-3 text-left hover:bg-gray-50 transition-colors ${isOpen(cat) ? "border-b border-gray-100" : ""}`}
+                  >
                     <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>{cat}</span>
                     <span className="text-xs text-gray-400">{list.length} {list.length === 1 ? "client" : "clients"}</span>
                     <DisabledBadge isActive={categories.find((c) => c.name === cat)?.isActive} />
-                  </div>
-                  {list.length === 0 ? (
+                    <svg className={`ml-auto w-4 h-4 text-gray-400 transition-transform ${isOpen(cat) ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  {!isOpen(cat) ? null : list.length === 0 ? (
                     <p className="px-5 py-4 text-sm text-gray-400">No clients in this category yet.</p>
                   ) : (
                     <ul className="divide-y divide-gray-50">
@@ -483,10 +501,19 @@ export default function ManageClients() {
             {/* Orphaned clients (category was deleted) */}
             {filterCat === "all" && orphans.length > 0 && (
               <div className="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-amber-100 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => toggleCat("__uncategorised__")}
+                  aria-expanded={isOpen("__uncategorised__")}
+                  className={`w-full px-5 py-3.5 flex items-center gap-3 text-left hover:bg-amber-50/40 transition-colors ${isOpen("__uncategorised__") ? "border-b border-amber-100" : ""}`}
+                >
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">Uncategorised</span>
                   <span className="text-xs text-gray-400">{orphans.length} clients</span>
-                </div>
+                  <svg className={`ml-auto w-4 h-4 text-gray-400 transition-transform ${isOpen("__uncategorised__") ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+                {isOpen("__uncategorised__") && (
                 <ul className="divide-y divide-gray-50">
                   {orphans.map((c) => (
                     <li key={c._id} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors group">
@@ -502,6 +529,7 @@ export default function ManageClients() {
                     </li>
                   ))}
                 </ul>
+                )}
               </div>
             )}
           </>
