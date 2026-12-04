@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { ActionLog } from "@/models/ActionLog";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 const _GET = async (req: NextRequest) => {
   const { searchParams } = new URL(req.url);
@@ -17,10 +18,8 @@ const _GET = async (req: NextRequest) => {
     console.log("[master-admin/logs] GET FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/logs] GET FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "action-logs");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
 
@@ -51,10 +50,8 @@ const _DELETE = async (req: NextRequest) => {
     console.log("[master-admin/logs] DELETE FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/logs] DELETE FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "action-logs");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
   await ActionLog.deleteMany({});

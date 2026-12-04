@@ -5,7 +5,7 @@ import { FormSubmission } from "@/models/FormSubmission";
 import { logAction } from "@/lib/auditLog";
 import { verifyTemplateSignature } from "@/lib/templateGenerator";
 import { withErrorHandler } from "@/lib/apiHandler";
-import { requireTabEnabled } from "@/lib/featureSettings";
+import { requireFeature } from "@/lib/featureSettings";
 
 const ADMIN_ROLES = ["admin", "master_admin"];
 
@@ -55,8 +55,8 @@ const _POST = async (req: NextRequest) => {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const tabBlocked = await requireTabEnabled(session.user.role, "bulk");
-  if (tabBlocked) return tabBlocked;
+  const featureDenied = await requireFeature(session, "bulk");
+  if (featureDenied) return featureDenied;
 
   const body = await req.json();
 

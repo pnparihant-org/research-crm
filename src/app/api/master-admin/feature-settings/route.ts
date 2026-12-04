@@ -2,40 +2,39 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
 import { logAction } from "@/lib/auditLog";
-import { getDisabledTabs, saveDisabledTabs } from "@/lib/featureSettings";
-import { TAB_REGISTRY, TabRole, ROLE_LABEL } from "@/lib/tabRegistry";
+import { getRoleFeatures, requireFeature, saveRoleFeatures } from "@/lib/featureSettings";
+import { FEATURES, ROLES, ROLE_LABEL } from "@/lib/tabRegistry";
 
 const _GET = async () => {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "master_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const denied = await requireFeature(session, "feature-control");
+  if (denied) return denied;
 
-  const disabledTabs = await getDisabledTabs();
-  return NextResponse.json({ disabledTabs });
+  return NextResponse.json({ roleFeatures: await getRoleFeatures() });
 };
 
 const _PUT = async (req: NextRequest) => {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "master_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const denied = await requireFeature(session, "feature-control");
+  if (denied) return denied;
 
   const body = await req.json();
-  const before = await getDisabledTabs();
-  const saved = await saveDisabledTabs(body?.disabledTabs, session.user.email);
+  const before = await getRoleFeatures();
+  const saved = await saveRoleFeatures(body?.roleFeatures, session!.user.email);
 
   // Audit trail: list what changed per role.
   const changes: string[] = [];
-  for (const role of Object.keys(TAB_REGISTRY) as TabRole[]) {
-    for (const t of TAB_REGISTRY[role]) {
-      const was = before[role].includes(t.id);
-      const now = saved[role].includes(t.id);
-      if (was !== now) changes.push(`${ROLE_LABEL[role]} › ${t.label}: ${now ? "disabled" : "enabled"}`);
+  for (const role of ROLES) {
+    for (const f of FEATURES) {
+      if (before[role][f.id] !== saved[role][f.id]) {
+        changes.push(`${ROLE_LABEL[role]} › ${f.label}: ${saved[role][f.id] ? "enabled" : "disabled"}`);
+      }
     }
   }
-  console.log(`[master-admin/feature-settings] PUT — ${changes.length} change(s) by ${session.user.email}`);
-  if (changes.length) await logAction(req, session, "UPDATE_FEATURE_SETTINGS", changes.join("; "));
+  console.log(`[master-admin/feature-settings] PUT — ${changes.length} change(s) by ${session!.user.email}`);
+  if (changes.length) await logAction(req, session!, "UPDATE_FEATURE_SETTINGS", changes.join("; "));
 
-  return NextResponse.json({ disabledTabs: saved });
+  return NextResponse.json({ roleFeatures: saved });
 };
 
 export const GET = withErrorHandler(_GET);

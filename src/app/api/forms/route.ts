@@ -5,7 +5,7 @@
 // import { User } from "@/models/User";
 // import { logAction } from "@/lib/auditLog";
 // import { withErrorHandler } from "@/lib/apiHandler";
-import { requireTabEnabled } from "@/lib/featureSettings";
+import { requireFeature } from "@/lib/featureSettings";
 // import mongoose from "mongoose";
 // import type { IUser } from "@/models/User";
 
@@ -224,8 +224,8 @@ const _POST = async (req: NextRequest) => {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const tabBlocked = await requireTabEnabled(session.user.role, "fill");
-  if (tabBlocked) return tabBlocked;
+  const featureDenied = await requireFeature(session, "fill");
+  if (featureDenied) return featureDenied;
 
   const body = await req.json();
   const { formType, date, salesPerson, clientName, designation, modeOfCommunication, company, sector, cmpTarget, recommendation, analystName, buySideAnalystDesignation, rationale, feedback, others } = body;

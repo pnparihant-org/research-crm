@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { FormSubmission } from "@/models/FormSubmission";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 const _DELETE = async (
   req: NextRequest,
@@ -15,10 +16,8 @@ const _DELETE = async (
     console.log(`[admin/submissions/${id}] DELETE FAIL — unauthorized`);
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "admin" && session.user.role !== "master_admin") {
-    console.log(`[admin/submissions/${id}] DELETE FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "all-submissions");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
   const submission = await FormSubmission.findByIdAndDelete(id);

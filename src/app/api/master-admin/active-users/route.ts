@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 const _GET = async (req: NextRequest) => {
   console.log("[master-admin/active-users] GET");
@@ -11,10 +12,8 @@ const _GET = async (req: NextRequest) => {
     console.log("[master-admin/active-users] GET FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/active-users] GET FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "active-users");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
 

@@ -4,6 +4,7 @@ import { FormSubmission } from "@/models/FormSubmission";
 import ExcelJS from "exceljs";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 let activeExports = 0;
 const MAX_CONCURRENT_EXPORTS = 2;
@@ -44,10 +45,8 @@ const _POST = async (req: NextRequest) => {
     console.log("[master-admin/export] FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/export] FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "all-submissions");
+  if (featureDenied) return featureDenied;
 
   const { password } = await req.json();
   if (!password || password.trim().length < 1) {

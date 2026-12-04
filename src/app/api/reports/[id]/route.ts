@@ -3,8 +3,8 @@ import { auth } from "@/auth";
 import { connectDB } from "@/lib/mongodb";
 import { ReportUpload } from "@/models/ReportUpload";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { hasFeature, requireFeature } from "@/lib/featureSettings";
 
-const ADMIN_ROLES = ["admin", "master_admin"];
 
 const _GET = async (
   req: NextRequest,
@@ -19,7 +19,8 @@ const _GET = async (
   const report = await ReportUpload.findById(id);
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const isAdmin = ADMIN_ROLES.includes(session.user.role as string);
+  // Anyone with "User Reports" can download any report; others only their own.
+  const isAdmin = await hasFeature(session.user.role, "user-reports");
   const isOwner = report.userId === (session.user.id as string);
 
   if (!isAdmin && !isOwner) {
@@ -42,9 +43,8 @@ const _DELETE = async (
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!ADMIN_ROLES.includes(session.user.role as string)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "user-reports");
+  if (featureDenied) return featureDenied;
 
   const { id } = await params;
 

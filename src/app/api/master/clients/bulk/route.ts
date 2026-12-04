@@ -4,8 +4,8 @@ import { connectDB } from "@/lib/mongodb";
 import { Client, ClientCategory } from "@/models/MasterData";
 import { logAction } from "@/lib/auditLog";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
-const ADMIN_ROLES = ["admin", "master_admin"];
 const MAX_ROWS = 2000;
 
 interface InRow { name: string; category: string }
@@ -13,8 +13,8 @@ interface InRow { name: string; category: string }
 const _POST = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!ADMIN_ROLES.includes(session.user.role as string))
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "manage-clients");
+  if (featureDenied) return featureDenied;
 
   const body = await req.json();
   const rows: InRow[] = Array.isArray(body?.rows) ? body.rows : [];

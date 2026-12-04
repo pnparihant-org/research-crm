@@ -4,16 +4,15 @@ import { AdminReport } from "@/models/AdminReport";
 import { logAction } from "@/lib/auditLog";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
-const ADMIN_ROLES = ["admin", "master_admin"];
 
 const _GET = async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!ADMIN_ROLES.includes(session.user.role as string)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "admin-upload-reports");
+  if (featureDenied) return featureDenied;
 
   const { id } = await params;
   await connectDB();
@@ -34,9 +33,8 @@ const _DELETE = async (req: NextRequest, { params }: { params: Promise<{ id: str
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!ADMIN_ROLES.includes(session.user.role as string)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "admin-upload-reports");
+  if (featureDenied) return featureDenied;
 
   const { id } = await params;
   await connectDB();

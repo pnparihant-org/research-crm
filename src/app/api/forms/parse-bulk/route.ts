@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import ExcelJS from "exceljs";
 import { withErrorHandler } from "@/lib/apiHandler";
-import { requireTabEnabled } from "@/lib/featureSettings";
+import { requireFeature } from "@/lib/featureSettings";
 
 const REQUIRED_HEADERS = ["Date", "Client Name", "Mode of Communication", "Company", "Buy / Sell / Hold"];
 
@@ -37,8 +37,8 @@ const _POST = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const tabBlocked = await requireTabEnabled(session.user.role, "bulk");
-  if (tabBlocked) return tabBlocked;
+  const featureDenied = await requireFeature(session, "bulk");
+  if (featureDenied) return featureDenied;
 
   let formData: FormData;
   try {

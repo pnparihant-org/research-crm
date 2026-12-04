@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import ExcelJS from "exceljs";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
-const ADMIN_ROLES = ["admin", "master_admin"];
 
 function cellStr(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -74,8 +74,8 @@ function parseInstitutionalClientSheet(ws: ExcelJS.Worksheet): ParsedRow[] {
 const _POST = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!ADMIN_ROLES.includes(session.user.role as string))
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "manage-clients");
+  if (featureDenied) return featureDenied;
 
   let formData: FormData;
   try {

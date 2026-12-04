@@ -2,9 +2,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { TAB_REGISTRY, ROLE_LABEL, TabRole, DisabledTabs, EMPTY_DISABLED_TABS } from "@/lib/tabRegistry";
-
-const ROLES: TabRole[] = ["user", "admin", "master_admin"];
+import {
+  FEATURES,
+  ROLES,
+  ROLE_LABEL,
+  FeatureDef,
+  RoleFeatures,
+  TabRole,
+  defaultRoleFeatures,
+  isLocked,
+} from "@/lib/tabRegistry";
+import { FEATURE_ICONS } from "@/components/layout/featureIcons";
 
 function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boolean; onChange: () => void; label: string }) {
   return (
@@ -13,6 +21,7 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
       role="switch"
       aria-checked={on}
       aria-label={label}
+      title={disabled ? "Always on" : label}
       disabled={disabled}
       onClick={onChange}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
@@ -24,11 +33,13 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
   );
 }
 
+const same = (a: RoleFeatures, b: RoleFeatures) => ROLES.every((r) => FEATURES.every((f) => a[r][f.id] === b[r][f.id]));
+
 export default function FeatureControl() {
   const { toast } = useToast();
   const router = useRouter();
-  const [saved, setSaved] = useState<DisabledTabs>(EMPTY_DISABLED_TABS);
-  const [draft, setDraft] = useState<DisabledTabs>(EMPTY_DISABLED_TABS);
+  const [saved, setSaved] = useState<RoleFeatures>(defaultRoleFeatures);
+  const [draft, setDraft] = useState<RoleFeatures>(defaultRoleFeatures);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -38,31 +49,26 @@ export default function FeatureControl() {
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.error ?? "Failed to load settings");
-        setSaved(data.disabledTabs);
-        setDraft(data.disabledTabs);
+        setSaved(data.roleFeatures);
+        setDraft(data.roleFeatures);
       })
       .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load settings"))
       .finally(() => setLoading(false));
   }, []);
 
-  const dirty = useMemo(
-    () => ROLES.some((r) => [...draft[r]].sort().join("|") !== [...saved[r]].sort().join("|")),
-    [draft, saved]
-  );
+  const dirty = useMemo(() => !same(draft, saved), [draft, saved]);
 
-  function toggle(role: TabRole, id: string) {
-    setDraft((prev) => {
-      const set = new Set(prev[role]);
-      if (set.has(id)) set.delete(id); else set.add(id);
-      return { ...prev, [role]: [...set] };
-    });
+  function toggle(role: TabRole, f: FeatureDef) {
+    if (isLocked(f, role)) return;
+    setDraft((prev) => ({ ...prev, [role]: { ...prev[role], [f.id]: !prev[role][f.id] } }));
   }
 
-  function setAll(role: TabRole, enabled: boolean) {
-    setDraft((prev) => ({
-      ...prev,
-      [role]: enabled ? [] : TAB_REGISTRY[role].filter((t) => !t.locked).map((t) => t.id),
-    }));
+  function setColumn(role: TabRole, on: boolean) {
+    setDraft((prev) => {
+      const next = { ...prev[role] };
+      for (const f of FEATURES) if (!isLocked(f, role)) next[f.id] = on;
+      return { ...prev, [role]: next };
+    });
   }
 
   async function handleSave() {
@@ -70,28 +76,38 @@ export default function FeatureControl() {
     const res = await fetch("/api/master-admin/feature-settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ disabledTabs: draft }),
+      body: JSON.stringify({ roleFeatures: draft }),
     });
     const data = await res.json().catch(() => ({}));
     setSaving(false);
     if (!res.ok) { toast(data.error ?? "Failed to save settings", "error"); return; }
-    setSaved(data.disabledTabs);
-    setDraft(data.disabledTabs);
-    toast("Feature settings saved. Users see the change on their next page load.", "success");
-    router.refresh(); // re-render this dashboard so Master Admin tabs update immediately
+    setSaved(data.roleFeatures);
+    setDraft(data.roleFeatures);
+    toast("Feature settings saved. Others see the change on their next page load.", "success");
+    router.refresh(); // re-render this dashboard so its own sidebar updates immediately
   }
 
   if (loading) return <div className="text-sm text-gray-500 p-6">Loading feature settings…</div>;
   if (loadError) return <div className="text-sm text-red-600 p-6">{loadError}</div>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Feature Control</h2>
-          <p className="text-sm text-gray-500">Enable or disable dashboard tabs for each role. Disabled tabs are hidden and their actions are blocked on the server.</p>
+          <p className="text-sm text-gray-500">
+            Every feature is available to every role. Switch a feature on to add it to that role&apos;s sidebar and allow its actions; switch it off to hide and block it.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDraft(defaultRoleFeatures())}
+            disabled={saving}
+            className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg transition-colors disabled:opacity-50"
+          >
+            Reset to defaults
+          </button>
           <button
             type="button"
             onClick={() => setDraft(saved)}
@@ -111,46 +127,60 @@ export default function FeatureControl() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {ROLES.map((role) => {
-          const tabs = TAB_REGISTRY[role];
-          const enabledCount = tabs.filter((t) => !draft[role].includes(t.id)).length;
-          return (
-            <section key={role} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-              <header className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-semibold text-gray-900">{ROLE_LABEL[role]} Dashboard</h3>
-                  <p className="text-xs text-gray-500">{enabledCount} of {tabs.length} enabled</p>
-                </div>
-                <div className="flex gap-2 text-xs font-medium">
-                  <button type="button" onClick={() => setAll(role, true)} className="text-brand-600 hover:underline">Enable all</button>
-                  <span className="text-gray-300">|</span>
-                  <button type="button" onClick={() => setAll(role, false)} className="text-red-500 hover:underline">Disable all</button>
-                </div>
-              </header>
-              <ul className="divide-y divide-gray-100">
-                {tabs.map((t) => {
-                  const on = !draft[role].includes(t.id);
-                  return (
-                    <li key={t.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                      <div>
-                        <p className={`text-sm ${on ? "text-gray-900" : "text-gray-400"}`}>{t.label}</p>
-                        {t.locked && <p className="text-xs text-gray-400">Always on</p>}
-                      </div>
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 border-b border-gray-200">
+            <tr>
+              <th className="text-left px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Feature</th>
+              {ROLES.map((role) => {
+                const count = FEATURES.filter((f) => draft[role][f.id]).length;
+                return (
+                  <th key={role} className="px-4 py-3 text-center w-40">
+                    <div className="font-semibold text-gray-900 text-sm">{ROLE_LABEL[role]}</div>
+                    <div className="text-xs font-normal text-gray-500">{count} of {FEATURES.length} on</div>
+                    <div className="mt-1 flex justify-center gap-2 text-xs font-medium">
+                      <button type="button" onClick={() => setColumn(role, true)} className="text-brand-600 hover:underline">All on</button>
+                      <span className="text-gray-300">|</span>
+                      <button type="button" onClick={() => setColumn(role, false)} className="text-red-500 hover:underline">All off</button>
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {FEATURES.map((f) => (
+              <tr key={f.id} className="hover:bg-gray-50/60">
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="text-gray-400">{FEATURE_ICONS[f.id]}</span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-gray-900">{f.label}</p>
+                      <p className="text-xs text-gray-500">{f.description}</p>
+                    </div>
+                  </div>
+                </td>
+                {ROLES.map((role) => (
+                  <td key={role} className="px-4 py-3">
+                    <div className="flex justify-center">
                       <Switch
-                        on={on}
-                        disabled={t.locked}
-                        onChange={() => toggle(role, t.id)}
-                        label={`${on ? "Disable" : "Enable"} ${t.label} for ${ROLE_LABEL[role]}`}
+                        on={draft[role][f.id]}
+                        disabled={isLocked(f, role)}
+                        onChange={() => toggle(role, f)}
+                        label={`${draft[role][f.id] ? "Disable" : "Enable"} ${f.label} for ${ROLE_LABEL[role]}`}
                       />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
+                    </div>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+
+      <p className="text-xs text-gray-500">
+        Note: switching on a management feature (for example Manage Admins or Feature Control) for a lower role gives that role the same powers as the Master Admin for that feature.
+      </p>
     </div>
   );
 }

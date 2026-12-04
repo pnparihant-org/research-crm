@@ -3,16 +3,15 @@ import { connectDB } from "@/lib/mongodb";
 import { ReportUpload } from "@/models/ReportUpload";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
-const ADMIN_ROLES = ["admin", "master_admin"];
 
 const _GET = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!ADMIN_ROLES.includes(session.user.role as string)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "user-reports");
+  if (featureDenied) return featureDenied;
 
   const { searchParams } = new URL(req.url);
   const userId = searchParams.get("userId");

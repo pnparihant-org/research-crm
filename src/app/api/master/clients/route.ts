@@ -4,13 +4,12 @@ import { Client } from "@/models/MasterData";
 import { auth } from "@/auth";
 import type { Session } from "next-auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 import { logAction } from "@/lib/auditLog";
 
+// Client changes need the "Manage Clients" feature for the caller's role.
 function requireAdminOrAbove(session: Session | null) {
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "admin" && session.user.role !== "master_admin")
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return null;
+  return requireFeature(session, "manage-clients");
 }
 
 const _GET = async (req: NextRequest) => {
@@ -23,7 +22,7 @@ const _GET = async (req: NextRequest) => {
 
 const _POST = async (req: NextRequest) => {
   const session = await auth();
-  const deny = requireAdminOrAbove(session);
+  const deny = await requireAdminOrAbove(session);
   if (deny) return deny;
 
   const { name, category } = await req.json();
@@ -43,7 +42,7 @@ const _POST = async (req: NextRequest) => {
 const _PUT = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   const session = await auth();
-  const deny = requireAdminOrAbove(session);
+  const deny = await requireAdminOrAbove(session);
   if (deny) return deny;
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
@@ -69,7 +68,7 @@ const _PUT = async (req: NextRequest) => {
 const _DELETE = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   const session = await auth();
-  const deny = requireAdminOrAbove(session);
+  const deny = await requireAdminOrAbove(session);
   if (deny) return deny;
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
@@ -85,7 +84,7 @@ export const POST = withErrorHandler(_POST);
 const _PATCH = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   const session = await auth();
-  const deny = requireAdminOrAbove(session);
+  const deny = await requireAdminOrAbove(session);
   if (deny) return deny;
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 

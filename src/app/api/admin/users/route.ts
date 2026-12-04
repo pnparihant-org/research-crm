@@ -6,6 +6,7 @@ import { logAction } from "@/lib/auditLog";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { hasFeature, requireFeature } from "@/lib/featureSettings";
 
 const _GET = async (req: NextRequest) => {
   console.log("[admin/users] GET — fetching all users");
@@ -14,10 +15,8 @@ const _GET = async (req: NextRequest) => {
     console.log("[admin/users] GET FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "admin" && session.user.role !== "master_admin") {
-    console.log(`[admin/users] GET FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "manage-admins", "manage-users", "assign-clients", "shared-clients");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
   // Admins and master admins get all clients automatically (see /api/users/my-clients) —
@@ -40,7 +39,8 @@ const _GET = async (req: NextRequest) => {
     : [];
   const clientMap = Object.fromEntries(clientDocs.map((c) => [c._id.toString(), { name: c.name, code: c.code }]));
 
-  const isMasterAdmin = session.user.role === "master_admin";
+  // Unmasked email/phone are needed by the Manage Users edit form.
+  const isMasterAdmin = await hasFeature(session.user.role, "manage-users");
   const result = users.map((u) => ({
     ...u,
     isActive: u.isActive !== false,
@@ -68,10 +68,8 @@ const _PATCH = async (req: NextRequest) => {
     console.log("[admin/users] PATCH FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "admin" && session.user.role !== "master_admin") {
-    console.log(`[admin/users] PATCH FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "assign-clients");
+  if (featureDenied) return featureDenied;
 
   if (!id) {
     console.log("[admin/users] PATCH FAIL — user ID missing");

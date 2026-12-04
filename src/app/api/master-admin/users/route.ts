@@ -5,20 +5,18 @@ import { logAction } from "@/lib/auditLog";
 import { auth } from "@/auth";
 import type { Session } from "next-auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
+// Anyone whose role has the "Manage Users" feature switched on.
 function requireMasterAdmin(session: Session | null, label: string) {
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/users] ${label} FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-  return null;
+  console.log(`[master-admin/users] ${label} — checking "manage-users" feature`);
+  return requireFeature(session, "manage-users");
 }
 
 const _POST = async (req: NextRequest) => {
   console.log("[master-admin/users] POST — create user");
   const session = await auth();
-  const deny = requireMasterAdmin(session, "POST");
+  const deny = await requireMasterAdmin(session, "POST");
   if (deny) return deny;
 
   const { name, email, password, phone, designation, dept } = await req.json();
@@ -62,7 +60,7 @@ const _PUT = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   console.log(`[master-admin/users] PUT — userId=${id}`);
   const session = await auth();
-  const deny = requireMasterAdmin(session, "PUT");
+  const deny = await requireMasterAdmin(session, "PUT");
   if (deny) return deny;
   if (!id) return NextResponse.json({ error: "User ID required" }, { status: 400 });
 
@@ -98,7 +96,7 @@ const _DELETE = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   console.log(`[master-admin/users] DELETE — userId=${id}`);
   const session = await auth();
-  const deny = requireMasterAdmin(session, "DELETE");
+  const deny = await requireMasterAdmin(session, "DELETE");
   if (deny) return deny;
   if (!id) {
     console.log("[master-admin/users] DELETE FAIL — user ID missing");
@@ -126,7 +124,7 @@ const _DELETE = async (req: NextRequest) => {
 const _PATCH = async (req: NextRequest) => {
   const id = new URL(req.url).searchParams.get("id");
   const session = await auth();
-  const deny = requireMasterAdmin(session, "PATCH");
+  const deny = await requireMasterAdmin(session, "PATCH");
   if (deny) return deny;
   if (!id) return NextResponse.json({ error: "User ID required" }, { status: 400 });
 

@@ -3,14 +3,15 @@ import { connectDB } from "@/lib/mongodb";
 import { FormSubmission } from "@/models/FormSubmission";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 const DEFAULT_LIMIT = 500;
 
 const _GET = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "master_admin")
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "all-submissions");
+  if (featureDenied) return featureDenied;
 
   const { searchParams } = req.nextUrl;
   const all = searchParams.get("all") === "true";

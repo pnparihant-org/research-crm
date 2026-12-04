@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { ClientCategory } from "@/models/MasterData";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 import { logAction } from "@/lib/auditLog";
 
 const _GET = async (req: NextRequest) => {
@@ -18,7 +19,8 @@ const _POST = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (session.user.role !== "master_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "manage-clients");
+  if (featureDenied) return featureDenied;
 
   const { name } = await req.json();
   if (!name?.trim()) return NextResponse.json({ error: "Category name is required" }, { status: 400 });
@@ -36,7 +38,8 @@ const _DELETE = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (session.user.role !== "master_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "manage-clients");
+  if (featureDenied) return featureDenied;
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
@@ -53,7 +56,8 @@ export const GET = withErrorHandler(_GET);
 const _PATCH = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== "master_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const featureDenied = await requireFeature(session, "manage-clients");
+  if (featureDenied) return featureDenied;
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });

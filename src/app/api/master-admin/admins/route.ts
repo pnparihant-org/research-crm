@@ -6,6 +6,7 @@ import { logAction } from "@/lib/auditLog";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireFeature } from "@/lib/featureSettings";
 
 const _GET = async (req: NextRequest) => {
   console.log("[master-admin/admins] GET — fetching all admins");
@@ -14,10 +15,8 @@ const _GET = async (req: NextRequest) => {
     console.log("[master-admin/admins] GET FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/admins] GET FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "manage-admins");
+  if (featureDenied) return featureDenied;
 
   await connectDB();
   const admins = await User.find({ role: "admin" }, "name email phone role createdAt twoFactorEnabled isActive").lean();
@@ -33,10 +32,8 @@ const _PATCH = async (req: NextRequest) => {
     console.log("[master-admin/admins] PATCH FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/admins] PATCH FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "manage-admins");
+  if (featureDenied) return featureDenied;
 
   const { userId, action } = await req.json();
   if (!userId || !action) {
@@ -94,10 +91,8 @@ const _POST = async (req: NextRequest) => {
     console.log("[master-admin/admins] POST FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "master_admin") {
-    console.log(`[master-admin/admins] POST FAIL — forbidden, role=${session.user.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const featureDenied = await requireFeature(session, "manage-admins");
+  if (featureDenied) return featureDenied;
 
   const { name, email, password, phone } = await req.json();
   if (!name || !email || !password) {
