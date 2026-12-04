@@ -8,11 +8,17 @@ import History from "./History";
 import UserSubmissionsTable from "./shared/UserSubmissionsTable";
 import ChangePassword from "./ChangePassword";
 import UploadReports from "./UploadReports";
+import NoTabsEnabled from "./shared/NoTabsEnabled";
 
 type Tab = "fill" | "bulk" | "history" | "submissions" | "reports" | "settings";
 
-export default function DashboardClient({ session }: { session: Session }) {
-  const [activeTab, setActiveTab] = useState<Tab>("fill");
+export default function DashboardClient({ session, disabledTabs = [] }: { session: Session; disabledTabs?: string[] }) {
+  const isEnabled = (id: Tab) => !disabledTabs.includes(id);
+  const ALL_TABS: Tab[] = ["fill", "bulk", "history", "submissions", "reports", "settings"];
+  const firstEnabled = ALL_TABS.find(isEnabled) ?? null;
+  const [activeTab, setActiveTab] = useState<Tab | null>(firstEnabled);
+  // Navigate only to tabs the Master Admin has left enabled.
+  const goTo = (id: Tab) => setActiveTab(isEnabled(id) ? id : firstEnabled);
   const [refreshKey, setRefreshKey] = useState(0);
   const [designation, setDesignation] = useState("");
 
@@ -25,10 +31,10 @@ export default function DashboardClient({ session }: { session: Session }) {
 
   function onFormSubmitted() {
     setRefreshKey((k) => k + 1);
-    setActiveTab("history");
+    goTo("history");
   }
 
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     {
       id: "fill",
       label: "Fill Form",
@@ -84,6 +90,7 @@ export default function DashboardClient({ session }: { session: Session }) {
       ),
     },
   ];
+  const tabs = allTabs.filter((t) => isEnabled(t.id));
 
   return (
     <div className="min-h-screen bg-brand-50/40">
@@ -131,6 +138,7 @@ export default function DashboardClient({ session }: { session: Session }) {
       </div>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        {activeTab === null && <NoTabsEnabled />}
         {activeTab === "fill" && <FillForm onSubmitted={onFormSubmitted} userName={session.user.name} />}
         {activeTab === "bulk" && <BulkUpload onSubmitted={onFormSubmitted} userName={session.user.name} />}
         {activeTab === "history" && <History key={refreshKey} />}

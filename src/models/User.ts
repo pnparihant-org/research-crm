@@ -24,6 +24,7 @@ export interface IUser extends Document {
   loginOtp?: string | null;
   loginOtpExpiry?: Date | null;
   lastActiveAt?: Date | null;
+  isActive: boolean;
   createdAt: Date;
 }
 
@@ -55,6 +56,8 @@ const UserSchema = new Schema<IUser>(
     loginOtp: { type: String, default: null },
     loginOtpExpiry: { type: Date, default: null },
     lastActiveAt: { type: Date, default: null },
+    // Missing on legacy documents → treated as active (see isActiveDoc). Disabled users cannot sign in.
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useToast } from "@/components/ui/Toast";
 import BulkUploadClients from "@/components/admin/BulkUploadClients";
+import { DisabledBadge, StatusToggle } from "@/components/shared/StatusControls";
 
 // Cycles through a fixed palette for any number of dynamic categories
 const COLOR_PALETTE = [
@@ -15,8 +16,8 @@ const COLOR_PALETTE = [
   "bg-sky-50 text-sky-700 border-sky-200",
 ];
 
-interface ClientDoc  { _id: string; name: string; category: string }
-interface CategoryDoc { _id: string; name: string }
+interface ClientDoc  { _id: string; name: string; category: string; isActive?: boolean }
+interface CategoryDoc { _id: string; name: string; isActive?: boolean }
 
 export default function ManageClients() {
   const { toast } = useToast();
@@ -124,6 +125,27 @@ export default function ManageClients() {
     setCategories((prev) => prev.filter((c) => c._id !== cat._id));
     setDeletingCatId(null);
     toast(`Category "${cat.name}" deleted`, "warning");
+  }
+
+  // ── Enable / disable ──────────────────────────────────────────────────────
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  async function toggleStatus(kind: "client" | "category", doc: ClientDoc | CategoryDoc) {
+    const next = doc.isActive === false;
+    const url = kind === "client" ? `/api/master/clients?id=${doc._id}` : `/api/master/client-categories?id=${doc._id}`;
+    setTogglingId(doc._id);
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: next }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setTogglingId(null);
+    if (!res.ok) { toast(data.error ?? "Failed to update status", "error"); return; }
+    if (kind === "client") setClients((prev) => prev.map((c) => c._id === doc._id ? { ...c, isActive: next } : c));
+    else setCategories((prev) => prev.map((c) => c._id === doc._id ? { ...c, isActive: next } : c));
+    const label = kind === "client" ? `"${doc.name}"` : `Category "${doc.name}"`;
+    toast(`${label} ${next ? "enabled" : "disabled"}${!next && kind === "category" ? " — its clients are hidden from forms" : ""}`, next ? "success" : "warning");
   }
 
   // ── Client CRUD ───────────────────────────────────────────────────────────
@@ -320,7 +342,10 @@ export default function ManageClients() {
                         <span className="text-xs text-gray-400">
                           {clients.filter((c) => c.category === cat.name).length} clients
                         </span>
+                        <DisabledBadge isActive={cat.isActive} />
                       </div>
+                      <div className="flex items-center gap-3">
+                      <StatusToggle isActive={cat.isActive} busy={togglingId === cat._id} onToggle={() => toggleStatus("category", cat)} />
                       <button
                         onClick={() => handleDeleteCategory(cat)}
                         disabled={deletingCatId === cat._id}
@@ -328,6 +353,7 @@ export default function ManageClients() {
                       >
                         {deletingCatId === cat._id ? "Deleting…" : "Delete"}
                       </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -432,6 +458,7 @@ export default function ManageClients() {
                   <div className="px-5 py-3.5 border-b border-gray-100 flex items-center gap-3">
                     <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>{cat}</span>
                     <span className="text-xs text-gray-400">{list.length} {list.length === 1 ? "client" : "clients"}</span>
+                    <DisabledBadge isActive={categories.find((c) => c.name === cat)?.isActive} />
                   </div>
                   {list.length === 0 ? (
                     <p className="px-5 py-4 text-sm text-gray-400">No clients in this category yet.</p>
@@ -439,8 +466,9 @@ export default function ManageClients() {
                     <ul className="divide-y divide-gray-50">
                       {list.map((c) => (
                         <li key={c._id} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors group">
-                          <span className="text-sm text-gray-800 font-medium">{c.name}</span>
+                          <span className={`text-sm font-medium ${c.isActive === false ? "text-gray-400" : "text-gray-800"}`}>{c.name}<DisabledBadge isActive={c.isActive} /></span>
                           <div className="flex items-center gap-3">
+                            <StatusToggle isActive={c.isActive} busy={togglingId === c._id} onToggle={() => toggleStatus("client", c)} />
                             <button onClick={() => openEdit(c)} className="text-xs text-brand-500 hover:text-brand-700 font-medium">Edit</button>
                             <button onClick={() => setDeleteTarget(c)} className="text-xs text-red-400 hover:text-red-600 font-medium">Delete</button>
                           </div>
@@ -463,10 +491,11 @@ export default function ManageClients() {
                   {orphans.map((c) => (
                     <li key={c._id} className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors group">
                       <div>
-                        <span className="text-sm text-gray-800 font-medium">{c.name}</span>
+                        <span className={`text-sm font-medium ${c.isActive === false ? "text-gray-400" : "text-gray-800"}`}>{c.name}<DisabledBadge isActive={c.isActive} /></span>
                         <span className="ml-2 text-xs text-gray-400">({c.category})</span>
                       </div>
                       <div className="flex items-center gap-3">
+                        <StatusToggle isActive={c.isActive} busy={togglingId === c._id} onToggle={() => toggleStatus("client", c)} />
                         <button onClick={() => openEdit(c)} className="text-xs text-brand-500 hover:text-brand-700 font-medium">Edit</button>
                         <button onClick={() => setDeleteTarget(c)} className="text-xs text-red-400 hover:text-red-600 font-medium">Delete</button>
                       </div>

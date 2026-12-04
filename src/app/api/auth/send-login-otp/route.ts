@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { isActiveDoc } from "@/lib/status";
 import { sendLoginOtpEmail } from "@/lib/mailer";
 import { sendLoginOtpSms } from "@/lib/sms";
 import { withErrorHandler } from "@/lib/apiHandler";
@@ -14,7 +15,7 @@ const _POST = async (req: NextRequest) => {
   const user = await User.findOne({ email: email.toLowerCase() });
 
   // Always respond the same way to prevent enumeration
-  if (!user || user.role !== "user") return NextResponse.json({ success: true });
+  if (!user || user.role !== "user" || !isActiveDoc(user)) return NextResponse.json({ success: true });
 
   const TEST_EMAILS = ["test.client@arihantcapital.com", "test.admin@arihantcapital.com", "test.masteradmin@arihantcapital.com"];
   const isTestAccount = TEST_EMAILS.includes(user.email);

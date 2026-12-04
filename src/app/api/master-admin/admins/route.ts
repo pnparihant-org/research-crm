@@ -20,8 +20,8 @@ const _GET = async (req: NextRequest) => {
   }
 
   await connectDB();
-  const admins = await User.find({ role: "admin" }, "name email phone role createdAt twoFactorEnabled").lean();
-  const masked = admins.map((a) => ({ ...a, email: maskEmail(a.email), phone: maskPhone(a.phone) }));
+  const admins = await User.find({ role: "admin" }, "name email phone role createdAt twoFactorEnabled isActive").lean();
+  const masked = admins.map((a) => ({ ...a, isActive: a.isActive !== false, email: maskEmail(a.email), phone: maskPhone(a.phone) }));
   console.log(`[master-admin/admins] GET — returned ${admins.length} admins`);
   return NextResponse.json(masked);
 };
@@ -43,9 +43,9 @@ const _PATCH = async (req: NextRequest) => {
     console.log("[master-admin/admins] PATCH FAIL — userId or action missing");
     return NextResponse.json({ error: "userId and action required" }, { status: 400 });
   }
-  if (!["promote", "demote"].includes(action)) {
+  if (!["promote", "demote", "enable", "disable"].includes(action)) {
     console.log(`[master-admin/admins] PATCH FAIL — invalid action="${action}"`);
-    return NextResponse.json({ error: "action must be promote or demote" }, { status: 400 });
+    return NextResponse.json({ error: "action must be promote, demote, enable or disable" }, { status: 400 });
   }
 
   await connectDB();
@@ -53,6 +53,17 @@ const _PATCH = async (req: NextRequest) => {
   if (!user) {
     console.log(`[master-admin/admins] PATCH FAIL — user not found, id=${userId}`);
     return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+  if (action === "enable" || action === "disable") {
+    if (user.role !== "admin") return NextResponse.json({ error: "User is not an admin" }, { status: 400 });
+    user.isActive = action === "enable";
+    await user.save();
+    console.log(`[master-admin/admins] PATCH — ${action}d admin=${user.email} by master_admin=${session.user.email}`);
+    await logAction(req, session,
+      action === "enable" ? "ENABLE_ADMIN" : "DISABLE_ADMIN",
+      `${action === "enable" ? "Enabled" : "Disabled"} admin: ${user.name} (${user.email})`
+    );
+    return NextResponse.json({ _id: user._id, name: user.name, role: user.role, isActive: user.isActive });
   }
   if (action === "promote" && user.role !== "user") {
     console.log(`[master-admin/admins] PATCH FAIL — cannot promote role=${user.role}`);

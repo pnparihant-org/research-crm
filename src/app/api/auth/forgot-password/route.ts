@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { isActiveDoc } from "@/lib/status";
 import { sendPasswordResetEmail } from "@/lib/mailer";
 import { withErrorHandler } from "@/lib/apiHandler";
 
@@ -17,7 +18,7 @@ const _POST = async (req: NextRequest) => {
   const user = await User.findOne({ email: email.toLowerCase() });
 
   // Always respond the same way to prevent email enumeration
-  if (!user) {
+  if (!user || !isActiveDoc(user)) {
     console.log(`[forgot-password] User not found for email=${email} — returning success silently`);
     return NextResponse.json({ success: true });
   }

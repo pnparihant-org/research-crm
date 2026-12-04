@@ -4,12 +4,16 @@ import { connectDB } from "@/lib/mongodb";
 import { ReportUpload } from "@/models/ReportUpload";
 import { logAction } from "@/lib/auditLog";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireTabEnabled } from "@/lib/featureSettings";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 
 const _POST = async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const tabBlocked = await requireTabEnabled(session.user.role, "reports");
+  if (tabBlocked) return tabBlocked;
 
   let formData: FormData;
   try {

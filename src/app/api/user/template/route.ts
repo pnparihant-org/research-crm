@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import mongoose from "mongoose";
 import { generateTemplateBuffer } from "@/lib/templateGenerator";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { activeClientFilter } from "@/lib/activeClients";
 
 // GET /api/user/template — returns the personalized blank template as an Excel download
 const _GET = async (req: NextRequest) => {
@@ -26,7 +27,7 @@ const _GET = async (req: NextRequest) => {
   let clientDocs;
   if (isAdminRole) {
     clientDocs = await mongoose.connection.collection("clients")
-      .find({}, { projection: { name: 1 } })
+      .find(await activeClientFilter(), { projection: { name: 1 } })
       .toArray();
   } else {
     const clientIds = (user.assignedClients ?? [])
@@ -36,7 +37,7 @@ const _GET = async (req: NextRequest) => {
     clientDocs = clientIds.length
       ? await mongoose.connection.collection("clients")
           .find(
-            { _id: { $in: clientIds.map((id: mongoose.Types.ObjectId) => new mongoose.Types.ObjectId(id)) } },
+            { _id: { $in: clientIds.map((id: mongoose.Types.ObjectId) => new mongoose.Types.ObjectId(id)) }, ...(await activeClientFilter()) },
             { projection: { name: 1 } }
           )
           .toArray()

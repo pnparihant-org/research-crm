@@ -209,7 +209,9 @@ export default function LoginPage() {
       const fullEmail = email.includes('@') ? email : email + EMAIL_DOMAIN
       const result = await signIn('credentials', { email: fullEmail, password, redirect: false })
       if (result?.error) {
-        const msg = result.error === 'CredentialsSignin' ? 'Invalid email or password' : result.error
+        const msg = (result as { code?: string }).code === 'account_disabled'
+          ? 'Your account has been disabled. Please contact the administrator.'
+          : result.error === 'CredentialsSignin' ? 'Invalid email or password' : result.error
         setError(msg)
         setLoading(false)
         return

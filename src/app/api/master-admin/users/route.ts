@@ -122,6 +122,31 @@ const _DELETE = async (req: NextRequest) => {
   return NextResponse.json({ success: true });
 };
 
+// PATCH ?id=…  body: { isActive: boolean } — enable / disable a regular user
+const _PATCH = async (req: NextRequest) => {
+  const id = new URL(req.url).searchParams.get("id");
+  const session = await auth();
+  const deny = requireMasterAdmin(session, "PATCH");
+  if (deny) return deny;
+  if (!id) return NextResponse.json({ error: "User ID required" }, { status: 400 });
+
+  const { isActive } = await req.json();
+  if (typeof isActive !== "boolean") return NextResponse.json({ error: "isActive (boolean) required" }, { status: 400 });
+
+  await connectDB();
+  const user = await User.findById(id);
+  if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  if (user.role !== "user") return NextResponse.json({ error: "Can only change status of regular users" }, { status: 400 });
+
+  user.isActive = isActive;
+  await user.save();
+
+  console.log(`[master-admin/users] PATCH — ${isActive ? "enabled" : "disabled"} user=${user.email} by master_admin=${session!.user.email}`);
+  await logAction(req, session!, isActive ? "ENABLE_USER" : "DISABLE_USER", `${isActive ? "Enabled" : "Disabled"} user: ${user.name} (${user.email})`);
+  return NextResponse.json({ _id: user._id, isActive: user.isActive });
+};
+
 export const POST = withErrorHandler(_POST);
+export const PATCH = withErrorHandler(_PATCH);
 export const PUT = withErrorHandler(_PUT);
 export const DELETE = withErrorHandler(_DELETE);

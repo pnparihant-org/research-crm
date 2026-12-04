@@ -11,13 +11,17 @@ import ActionLogs from "./ActionLogs";
 import ActiveUsers from "./ActiveUsers";
 import ChangePassword from "@/components/ChangePassword";
 import SharedClients from "@/components/admin/SharedClients";
+import FeatureControl from "./FeatureControl";
 
-type Tab = "submissions" | "admins" | "users" | "clients" | "assign" | "shared" | "active" | "logs" | "security";
+type Tab = "submissions" | "admins" | "users" | "clients" | "assign" | "shared" | "active" | "logs" | "security" | "features";
 
-export default function MasterAdminDashboard({ session }: { session: Session }) {
-  const [tab, setTab] = useState<Tab>("submissions");
+export default function MasterAdminDashboard({ session, disabledTabs = [] }: { session: Session; disabledTabs?: string[] }) {
+  // "features" (Feature Control) is locked — it can never be disabled, so there is always a tab.
+  const isEnabled = (id: Tab) => id === "features" || !disabledTabs.includes(id);
+  const ALL_TABS: Tab[] = ["submissions", "admins", "users", "clients", "assign", "shared", "active", "logs", "security", "features"];
+  const [tab, setTab] = useState<Tab>(ALL_TABS.find(isEnabled) ?? "features");
 
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     {
       id: "submissions",
       label: "All Submissions",
@@ -99,7 +103,17 @@ export default function MasterAdminDashboard({ session }: { session: Session }) 
         </svg>
       ),
     },
+    {
+      id: "features",
+      label: "Feature Control",
+      icon: (
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+      ),
+    },
   ];
+  const tabs = allTabs.filter((t) => isEnabled(t.id));
 
   return (
     <div className="min-h-screen bg-brand-50/40">
@@ -152,6 +166,7 @@ export default function MasterAdminDashboard({ session }: { session: Session }) 
         {tab === "active" && <ActiveUsers />}
         {tab === "logs" && <ActionLogs />}
         {tab === "security" && <ChangePassword accentColor="purple" />}
+        {tab === "features" && <FeatureControl />}
       </main>
     </div>
   );

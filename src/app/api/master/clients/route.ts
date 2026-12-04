@@ -4,6 +4,7 @@ import { Client } from "@/models/MasterData";
 import { auth } from "@/auth";
 import type { Session } from "next-auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { logAction } from "@/lib/auditLog";
 
 function requireAdminOrAbove(session: Session | null) {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -80,5 +81,26 @@ const _DELETE = async (req: NextRequest) => {
 
 export const GET = withErrorHandler(_GET);
 export const POST = withErrorHandler(_POST);
+// PATCH ?id=…  body: { isActive: boolean } — enable / disable a client
+const _PATCH = async (req: NextRequest) => {
+  const id = new URL(req.url).searchParams.get("id");
+  const session = await auth();
+  const deny = requireAdminOrAbove(session);
+  if (deny) return deny;
+  if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
+
+  const { isActive } = await req.json();
+  if (typeof isActive !== "boolean") return NextResponse.json({ error: "isActive (boolean) required" }, { status: 400 });
+
+  await connectDB();
+  const doc = await Client.findByIdAndUpdate(id, { $set: { isActive } }, { new: true });
+  if (!doc) return NextResponse.json({ error: "Client not found" }, { status: 404 });
+
+  console.log(`[master/clients] PATCH — ${isActive ? "enabled" : "disabled"} "${doc.name}" by ${session!.user.email}`);
+  await logAction(req, session!, isActive ? "ENABLE_CLIENT" : "DISABLE_CLIENT", `${isActive ? "Enabled" : "Disabled"} client: ${doc.name} (${doc.category})`);
+  return NextResponse.json(doc);
+};
+
 export const PUT = withErrorHandler(_PUT);
+export const PATCH = withErrorHandler(_PATCH);
 export const DELETE = withErrorHandler(_DELETE);

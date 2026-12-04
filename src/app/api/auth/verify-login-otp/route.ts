@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
+import { isActiveDoc } from "@/lib/status";
 import { logAction, getClientIp } from "@/lib/auditLog";
 import { withErrorHandler } from "@/lib/apiHandler";
 
@@ -18,7 +19,7 @@ const _POST = async (req: NextRequest) => {
   const isTestAccount = TEST_EMAILS.includes(user?.email ?? "");
   console.log(`[verify-login-otp] isTestAccount=${isTestAccount} magicBypass=${isTestAccount && otp.trim() === "000000"}`);
 
-  if (!user || user.role !== "user") {
+  if (!user || user.role !== "user" || !isActiveDoc(user)) {
     console.log(`[verify-login-otp] FAIL — user not found or wrong role for user endpoint`);
     return NextResponse.json({ error: "Invalid or expired OTP" }, { status: 400 });
   }

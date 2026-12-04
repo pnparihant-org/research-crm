@@ -4,6 +4,7 @@ import { AdminReport } from "@/models/AdminReport";
 import { logAction } from "@/lib/auditLog";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { requireTabEnabled } from "@/lib/featureSettings";
 
 const ADMIN_ROLES = ["admin", "master_admin"];
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -15,6 +16,9 @@ const _POST = async (req: NextRequest) => {
   if (!ADMIN_ROLES.includes(session.user.role as string)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  const tabBlocked = await requireTabEnabled(session.user.role, "upload-reports");
+  if (tabBlocked) return tabBlocked;
 
   let formData: FormData;
   try {

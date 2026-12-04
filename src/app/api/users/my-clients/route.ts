@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import mongoose from "mongoose";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { activeClientFilter } from "@/lib/activeClients";
 
 const _GET = async (req: NextRequest) => {
   console.log("[users/my-clients] GET — fetching assigned clients");
@@ -18,7 +19,7 @@ const _GET = async (req: NextRequest) => {
   // Admins and master admins see every client — no manual assignment needed
   if (session.user.role === "admin" || session.user.role === "master_admin") {
     const allClients = await mongoose.connection.collection("clients")
-      .find({}, { projection: { name: 1, code: 1 } })
+      .find(await activeClientFilter(), { projection: { name: 1, code: 1 } })
       .toArray();
     console.log(`[users/my-clients] GET — returned all ${allClients.length} clients for ${session.user.role}=${session.user.email}`);
     return NextResponse.json(allClients.map((c) => ({ _id: c._id.toString(), code: c.code, name: c.name })));
@@ -51,7 +52,7 @@ const _GET = async (req: NextRequest) => {
 
   const ClientCol = mongoose.connection.collection("clients");
   const clientDocs = await ClientCol.find(
-    { _id: { $in: clientIds } },
+    { _id: { $in: clientIds }, ...(await activeClientFilter()) },
     { projection: { name: 1, code: 1 } }
   ).toArray();
 

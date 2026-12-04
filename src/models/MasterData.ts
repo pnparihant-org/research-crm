@@ -25,15 +25,19 @@ const SalesExecutiveSchema = new Schema<ISalesExecutive>({ name: { type: String,
 export const SalesExecutive = mongoose.models.SalesExecutive ?? mongoose.model<ISalesExecutive>("SalesExecutive", SalesExecutiveSchema);
 
 // ── Client Category ──────────────────────────────────────────────────────────
-export interface IClientCategory extends Document { name: string }
-const ClientCategorySchema = new Schema<IClientCategory>({ name: { type: String, required: true, unique: true, trim: true } }, { timestamps: true });
+export interface IClientCategory extends Document { name: string; isActive: boolean }
+const ClientCategorySchema = new Schema<IClientCategory>({
+  name:     { type: String, required: true, unique: true, trim: true },
+  isActive: { type: Boolean, default: true },
+}, { timestamps: true });
 export const ClientCategory = mongoose.models.ClientCategory ?? mongoose.model<IClientCategory>("ClientCategory", ClientCategorySchema);
 
 // ── Client (Arihant's institutional clients / counterparties) ─────────────────
-export interface IClient extends Document { code?: string; name: string; category: string }
+export interface IClient extends Document { code?: string; name: string; category: string; isActive: boolean }
 const ClientSchema = new Schema<IClient>({
   code:     { type: String, sparse: true, trim: true },
   name:     { type: String, required: true, trim: true },
   category: { type: String, required: true, trim: true },
+  isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 export const Client = mongoose.models.Client ?? mongoose.model<IClient>("Client", ClientSchema);

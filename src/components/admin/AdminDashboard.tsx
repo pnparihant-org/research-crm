@@ -12,13 +12,19 @@ import FillForm from "@/components/FillForm";
 import BulkUpload from "@/components/BulkUpload";
 import AdminHistory from "./AdminHistory";
 import SharedClients from "./SharedClients";
+import NoTabsEnabled from "@/components/shared/NoTabsEnabled";
 
 type Tab = "submissions" | "fill" | "history" | "bulk" | "clients" | "users" | "shared" | "reports" | "upload-reports" | "security";
 
-export default function AdminDashboard({ session }: { session: Session }) {
-  const [tab, setTab] = useState<Tab>("submissions");
+export default function AdminDashboard({ session, disabledTabs = [] }: { session: Session; disabledTabs?: string[] }) {
+  const isEnabled = (id: Tab) => !disabledTabs.includes(id);
+  const ALL_TABS: Tab[] = ["submissions", "fill", "history", "bulk", "users", "shared", "reports", "upload-reports", "security"];
+  const firstEnabled = ALL_TABS.find(isEnabled) ?? null;
+  const [tab, setTab] = useState<Tab | null>(firstEnabled);
+  // Navigate only to tabs the Master Admin has left enabled.
+  const goTo = (id: Tab) => setTab(isEnabled(id) ? id : firstEnabled);
 
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     {
       id: "submissions",
       label: "All Submissions",
@@ -110,6 +116,7 @@ export default function AdminDashboard({ session }: { session: Session }) {
       ),
     },
   ];
+  const tabs = allTabs.filter((t) => isEnabled(t.id));
 
   return (
     <div className="min-h-screen bg-brand-50/40">
@@ -156,10 +163,11 @@ export default function AdminDashboard({ session }: { session: Session }) {
       </div>
 
       <main className="max-w-screen-xl mx-auto px-4 sm:px-6 py-6">
+        {tab === null && <NoTabsEnabled />}
         {tab === "submissions" && <AdminSubmissionsTable />}
-        {tab === "fill"        && <FillForm onSubmitted={() => setTab("submissions")} userName={session.user.name ?? ""} isAdmin />}
+        {tab === "fill"        && <FillForm onSubmitted={() => goTo("submissions")} userName={session.user.name ?? ""} isAdmin />}
         {tab === "history"     && <AdminHistory />}
-        {tab === "bulk"        && <BulkUpload onSubmitted={() => setTab("submissions")} userName={session.user.name ?? ""} isAdmin />}
+        {tab === "bulk"        && <BulkUpload onSubmitted={() => goTo("submissions")} userName={session.user.name ?? ""} isAdmin />}
         {tab === "clients"     && <ManageClients />}
         {tab === "users"       && <AssignClients />}
         {tab === "shared"      && <SharedClients accent="indigo" />}

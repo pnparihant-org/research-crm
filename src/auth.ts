@@ -1,9 +1,14 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { ActionLog } from "@/models/ActionLog";
+import { isActiveDoc } from "@/lib/status";
+
+class AccountDisabledError extends CredentialsSignin {
+  code = "account_disabled";
+}
 
 const ACTIVITY_SYNC_THROTTLE_MS = 60_000;
 
@@ -45,6 +50,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return null;
           }
 
+          if (!isActiveDoc(user)) {
+            console.log(`[auth] authorize FAIL — account disabled, email=${credentials.email}`);
+            throw new AccountDisabledError();
+          }
+
           console.log(`[auth] authorize OK — email=${user.email} role=${user.role} 2fa=${user.twoFactorEnabled}`);
 
           const now = new Date();
@@ -70,6 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             twoFactorVerified: false,
           };
         } catch (err) {
+          if (err instanceof AccountDisabledError) throw err;
           console.error("[auth] authorize ERROR:", err);
           return null;
         }
@@ -93,7 +104,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.lastActiveSync = now;
           try {
             await connectDB();
-            await User.updateOne({ _id: token.id }, { $set: { lastActiveAt: new Date() } });
+            const current = await User.findOneAndUpdate(
+              { _id: token.id },
+              { $set: { lastActiveAt: new Date() } },
+              { projection: { isActive: 1 } }
+            ).lean<{ isActive?: boolean }>();
+            // Account deleted or disabled by Master Admin → end the session.
+            if (!current || !isActiveDoc(current)) {
+              console.log(`[auth] jwt callback — ending session for disabled/removed user id=${token.id}`);
+              return null;
+            }
           } catch (err) {
             console.error("[auth] jwt callback — failed to update lastActiveAt:", err);
           }

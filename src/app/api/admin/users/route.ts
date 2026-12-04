@@ -25,7 +25,7 @@ const _GET = async (req: NextRequest) => {
   const users = await User.collection
     .find(
       { role: "user" },
-      { projection: { name: 1, email: 1, phone: 1, role: 1, designation: 1, dept: 1, assignedClients: 1, createdAt: 1, twoFactorEnabled: 1 } }
+      { projection: { name: 1, email: 1, phone: 1, role: 1, designation: 1, dept: 1, assignedClients: 1, createdAt: 1, twoFactorEnabled: 1, isActive: 1 } }
     )
     .toArray();
 
@@ -43,6 +43,7 @@ const _GET = async (req: NextRequest) => {
   const isMasterAdmin = session.user.role === "master_admin";
   const result = users.map((u) => ({
     ...u,
+    isActive: u.isActive !== false,
     email: maskEmail(u.email),
     ...(isMasterAdmin && { _rawEmail: u.email }),
     ...(isMasterAdmin && { _rawPhone: u.phone }),

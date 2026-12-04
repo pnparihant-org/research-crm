@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
+import { DisabledBadge, StatusToggle } from "@/components/shared/StatusControls";
 
 interface AdminUser {
   _id: string; name: string; email: string; phone?: string;
-  role: string; twoFactorEnabled: boolean; createdAt: string;
+  role: string; twoFactorEnabled: boolean; createdAt: string; isActive?: boolean;
 }
 
 interface EmployeeUser {
@@ -34,6 +35,24 @@ export default function ManageAdmins() {
 
 
   const { toast } = useToast();
+
+  // Enable / disable
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  async function handleToggleActive(a: AdminUser) {
+    const enable = a.isActive === false;
+    setTogglingId(a._id);
+    const res = await fetch("/api/master-admin/admins", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: a._id, action: enable ? "enable" : "disable" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setTogglingId(null);
+    if (!res.ok) { toast(data.error ?? "Failed to update status", "error"); return; }
+    setAdmins((prev) => prev.map((x) => x._id === a._id ? { ...x, isActive: enable } : x));
+    toast(`Admin "${a.name}" ${enable ? "enabled" : "disabled"}`, enable ? "success" : "warning");
+  }
 
   useEffect(() => {
     Promise.all([
@@ -328,14 +347,14 @@ export default function ManageAdmins() {
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden sm:table-cell">Email</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Phone</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide">2FA</th>
-                <th className="px-4 py-2.5 w-20" />
+                <th className="px-4 py-2.5 w-36" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {admins.map((a) => (
                 <tr key={a._id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-gray-900 leading-snug">{a.name}</p>
+                    <p className="font-medium text-gray-900 leading-snug">{a.name}<DisabledBadge isActive={a.isActive} /></p>
                     <p className="text-xs text-gray-400 sm:hidden mt-0.5">{a.email}</p>
                   </td>
                   <td className="px-4 py-3 text-gray-500 hidden sm:table-cell">{a.email}</td>
@@ -345,7 +364,8 @@ export default function ManageAdmins() {
                       {a.twoFactorEnabled ? "On" : "Off"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                    <StatusToggle isActive={a.isActive} busy={togglingId === a._id} onToggle={() => handleToggleActive(a)} />
                     <button
                       onClick={() => { setDemoteTarget(a); setDemoteConfirm(true); }}
                       className="text-xs text-red-400 hover:text-red-600 font-medium hover:underline transition-colors"
