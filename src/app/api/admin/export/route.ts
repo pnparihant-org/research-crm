@@ -4,6 +4,7 @@ import { FormSubmission } from "@/models/FormSubmission";
 import ExcelJS from "exceljs";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
+import { getAdminExportPassword } from "@/lib/exportPassword";
 import { requireFeature } from "@/lib/featureSettings";
 
 let activeExports = 0;
@@ -45,10 +46,14 @@ const _POST = async (req: NextRequest) => {
   }
   const featureDenied = await requireFeature(session, "all-submissions");
   if (featureDenied) return featureDenied;
+  // Exporting also needs the "Export to Excel" feature for this role.
+  const exportDenied = await requireFeature(session, "export");
+  if (exportDenied) return exportDenied;
 
-  const password = process.env.ADMIN_EXPORT_PASSWORD;
+  // Set by Master Admin in Feature Control; falls back to the ADMIN_EXPORT_PASSWORD env var.
+  const password = await getAdminExportPassword();
   if (!password) {
-    return NextResponse.json({ error: "Export password not configured" }, { status: 500 });
+    return NextResponse.json({ error: "Export password not set. Ask the Master Admin to set it in Feature Control." }, { status: 503 });
   }
 
   activeExports++;

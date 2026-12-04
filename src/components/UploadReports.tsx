@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, fmtDateTime, fmtSize } from "@/lib/exportExcel";
 
 interface Report {
   _id: string;
@@ -164,7 +166,17 @@ export default function UploadReports() {
 
       {/* History */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">Uploaded Reports</p>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">Uploaded Reports</p>
+          <ExportButton
+            disabled={reports.length === 0}
+            onExport={() => exportToExcel(exportFilename("My Reports"), "My Reports", [
+              { header: "File Name", value: (r: Report) => r.filename, width: 44 },
+              { header: "Size", value: (r: Report) => fmtSize(r.size), width: 12 },
+              { header: "Uploaded At", value: (r: Report) => fmtDateTime(r.uploadedAt), width: 20 },
+            ], reports)}
+          />
+        </div>
 
         {loading ? (
           <p className="text-sm text-gray-400 py-6 text-center">Loading…</p>

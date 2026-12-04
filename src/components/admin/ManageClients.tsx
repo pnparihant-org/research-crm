@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from "react";
 import { useToast } from "@/components/ui/Toast";
 import BulkUploadClients from "@/components/admin/BulkUploadClients";
 import { DisabledBadge, StatusToggle } from "@/components/shared/StatusControls";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename } from "@/lib/exportExcel";
 
 // Cycles through a fixed palette for any number of dynamic categories
 const COLOR_PALETTE = [
@@ -104,6 +106,11 @@ export default function ManageClients() {
 
   const displayCats = filterCat === "all" ? catNames : [filterCat];
   const totalVisible = displayCats.reduce((n, cat) => n + (grouped[cat]?.length ?? 0), 0) + (filterCat === "all" ? orphans.length : 0);
+
+  // Rows for export: what the list currently shows (search + category filter applied)
+  const exportRows = clients
+    .filter((c) => filterCat === "all" || c.category === filterCat)
+    .filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()));
 
   // ── Category management ───────────────────────────────────────────────────
   async function handleAddCategory(e: React.FormEvent) {
@@ -301,7 +308,16 @@ export default function ManageClients() {
               <h2 className="text-xl font-semibold text-gray-900">Manage Clients</h2>
               <p className="text-sm text-gray-500 mt-0.5">Add, edit or remove institutional clients grouped by category.</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+              <ExportButton
+                disabled={exportRows.length === 0}
+                onExport={() => exportToExcel(exportFilename("Clients"), "Clients", [
+                  { header: "Category", value: (c: ClientDoc) => c.category, width: 22 },
+                  { header: "Client Name", value: (c: ClientDoc) => c.name, width: 40 },
+                  { header: "Client Status", value: (c: ClientDoc) => (c.isActive === false ? "Disabled" : "Enabled"), width: 14 },
+                  { header: "Category Status", value: (c: ClientDoc) => (categories.find((x) => x.name === c.category)?.isActive === false ? "Disabled" : "Enabled"), width: 16 },
+                ], exportRows)}
+              />
               <button
                 onClick={() => setShowCatPanel((v) => !v)}
                 className="flex items-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-lg transition-colors"

@@ -13,6 +13,9 @@ import {
   isLocked,
 } from "@/lib/tabRegistry";
 import { FEATURE_ICONS } from "@/components/layout/featureIcons";
+import ExportPasswordSettings from "./ExportPasswordSettings";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename } from "@/lib/exportExcel";
 
 function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boolean; onChange: () => void; label: string }) {
   return (
@@ -99,7 +102,15 @@ export default function FeatureControl() {
             Every feature is available to every role. Switch a feature on to add it to that role&apos;s sidebar and allow its actions; switch it off to hide and block it.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          <ExportButton
+            label="Export"
+            onExport={() => exportToExcel(exportFilename("Feature Control"), "Feature Control", [
+              { header: "Feature", value: (f: FeatureDef) => f.label, width: 24 },
+              { header: "Description", value: (f: FeatureDef) => f.description, width: 44 },
+              ...ROLES.map((role) => ({ header: ROLE_LABEL[role], value: (f: FeatureDef) => (saved[role][f.id] ? "On" : "Off"), width: 14 })),
+            ], FEATURES)}
+          />
           <button
             type="button"
             onClick={() => setDraft(defaultRoleFeatures())}
@@ -181,6 +192,8 @@ export default function FeatureControl() {
       <p className="text-xs text-gray-500">
         Note: switching on a management feature (for example Manage Admins or Feature Control) for a lower role gives that role the same powers as the Master Admin for that feature.
       </p>
+
+      <ExportPasswordSettings />
     </div>
   );
 }

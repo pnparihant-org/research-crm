@@ -47,6 +47,9 @@ const _POST = async (req: NextRequest) => {
   }
   const featureDenied = await requireFeature(session, "all-submissions");
   if (featureDenied) return featureDenied;
+  // Exporting also needs the "Export to Excel" feature for this role.
+  const exportDenied = await requireFeature(session, "export");
+  if (exportDenied) return exportDenied;
 
   const { password } = await req.json();
   if (!password || password.trim().length < 1) {
@@ -191,7 +194,7 @@ const _POST = async (req: NextRequest) => {
 
     const { encrypt } = await import("officecrypto-tool");
     const zipBuffer = zip.toBuffer();
-    console.log(`[master-admin/export] encrypting — password="${password.trim()}" zipSize=${zipBuffer.length}`);
+    console.log(`[master-admin/export] encrypting — zipSize=${zipBuffer.length}`);
     const encrypted = await encrypt(zipBuffer, {
       password: password.trim(),
     });

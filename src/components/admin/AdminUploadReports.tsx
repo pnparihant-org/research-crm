@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, fmtDateTime, fmtSize } from "@/lib/exportExcel";
 
 interface AdminReport {
   _id: string;
@@ -194,7 +196,16 @@ export default function AdminUploadReports() {
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
             Upload History · {filteredReports.length} report{filteredReports.length !== 1 ? "s" : ""}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <ExportButton
+              disabled={filteredReports.length === 0}
+              onExport={() => exportToExcel(exportFilename("Admin Report Uploads"), "Admin Report Uploads", [
+                { header: "Uploaded By", value: (r: AdminReport) => r.adminName, width: 26 },
+                { header: "File Name", value: (r: AdminReport) => r.filename, width: 44 },
+                { header: "Size", value: (r: AdminReport) => fmtSize(r.size), width: 12 },
+                { header: "Uploaded At", value: (r: AdminReport) => fmtDateTime(r.uploadedAt), width: 20 },
+              ], filteredReports)}
+            />
             <input
               type="text"
               placeholder="Search by name or filename…"

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, SUBMISSION_COLUMNS } from "@/lib/exportExcel";
 
 interface Submission {
   _id: string;
@@ -124,6 +126,7 @@ export default function AdminHistory() {
             <option value="Hold">Hold</option>
           </select>
           <div className="text-sm text-gray-500 flex items-center whitespace-nowrap">{filtered.length} of {submissions.length}</div>
+          <ExportButton disabled={filtered.length === 0} onExport={() => exportToExcel(exportFilename("History"), "History", SUBMISSION_COLUMNS, filtered)} />
         </div>
       </div>
 

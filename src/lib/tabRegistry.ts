@@ -32,6 +32,7 @@ export type FeatureId =
   | "active-users"
   | "action-logs"
   | "security"
+  | "export"
   | "feature-control";
 
 export interface FeatureDef {
@@ -42,6 +43,8 @@ export interface FeatureDef {
   defaultRoles: TabRole[];
   /** Roles for which this feature can never be switched off (prevents lock-out). */
   lockedFor?: TabRole[];
+  /** false = a capability (e.g. Export) rather than a screen; it gets no sidebar entry. */
+  sidebar?: boolean;
 }
 
 export const FEATURES: FeatureDef[] = [
@@ -61,6 +64,7 @@ export const FEATURES: FeatureDef[] = [
   { id: "active-users", label: "Active Users", description: "Who is online right now", defaultRoles: ["master_admin"] },
   { id: "action-logs", label: "Action Logs", description: "Audit trail of all actions", defaultRoles: ["master_admin"] },
   { id: "security", label: "Security", description: "Change password", defaultRoles: ["user", "admin", "master_admin"] },
+  { id: "export", label: "Export to Excel", description: "Export Excel buttons on every section (not a sidebar item)", defaultRoles: ["user", "admin", "master_admin"], sidebar: false },
   { id: "feature-control", label: "Feature Control", description: "Switch features on/off per role", defaultRoles: ["master_admin"], lockedFor: ["master_admin"] },
 ];
 

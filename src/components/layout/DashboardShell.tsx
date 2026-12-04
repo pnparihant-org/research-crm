@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { FEATURES, FeatureId, TabRole, ROLE_LABEL } from "@/lib/tabRegistry";
 import { FEATURE_ICONS } from "./featureIcons";
 import FeatureView from "./FeatureView";
+import { FeatureProvider } from "./FeatureContext";
 import NoTabsEnabled from "@/components/shared/NoTabsEnabled";
 
 /** Where to land after a form / bulk submission, in order of preference. */
@@ -26,7 +27,8 @@ export default function DashboardShell({
   /** Line under the user's name in the header (designation, email…). */
   subtitle?: string | null;
 }) {
-  const items = FEATURES.filter((f) => enabledFeatures.includes(f.id));
+  // Sidebar shows screens only; capabilities like Export have no entry.
+  const items = FEATURES.filter((f) => f.sidebar !== false && enabledFeatures.includes(f.id));
   const [active, setActive] = useState<FeatureId | null>(items[0]?.id ?? null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -136,7 +138,9 @@ export default function DashboardShell({
           {active === null ? (
             <NoTabsEnabled />
           ) : (
-            <FeatureView key={`${active}-${refreshKey}`} feature={active} role={role} userName={session.user.name ?? ""} onSubmitted={onSubmitted} />
+            <FeatureProvider value={enabledFeatures}>
+              <FeatureView key={`${active}-${refreshKey}`} feature={active} role={role} userName={session.user.name ?? ""} onSubmitted={onSubmitted} />
+            </FeatureProvider>
           )}
         </main>
       </div>

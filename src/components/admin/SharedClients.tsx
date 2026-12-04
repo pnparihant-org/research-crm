@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, fmtDateTime } from "@/lib/exportExcel";
 
 interface ClientItem { _id: string; code: string; name: string }
 interface AssignedEntry { client: ClientItem; assignedByName: string; assignedAt: string }
@@ -118,8 +120,26 @@ export default function SharedClients({ accent = "indigo" }: Props) {
 
       {/* Header + stats */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5">
-        <h2 className="text-base font-semibold text-gray-900 mb-0.5">Shared Clients</h2>
-        <p className="text-sm text-gray-500 mb-4">Clients currently assigned to more than one user</p>
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900 mb-0.5">Shared Clients</h2>
+            <p className="text-sm text-gray-500">Clients currently assigned to more than one user</p>
+          </div>
+          <ExportButton
+            disabled={filtered.length === 0}
+            onExport={() => exportToExcel(exportFilename("Shared Clients"), "Shared Clients", [
+              { header: "Client Code", value: (r) => r.code, width: 14 },
+              { header: "Client", value: (r) => r.client, width: 36 },
+              { header: "No. of Users", value: (r) => r.count, width: 13 },
+              { header: "User", value: (r) => r.user, width: 26 },
+              { header: "Assigned By", value: (r) => r.by, width: 22 },
+              { header: "Assigned At", value: (r) => fmtDateTime(r.at), width: 20 },
+            ], filtered.flatMap((sc) => sc.users.map((u) => ({
+              code: sc.client.code, client: sc.client.name, count: sc.users.length,
+              user: u.user.name, by: u.assignedByName, at: u.assignedAt,
+            }))))}
+          />
+        </div>
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
             <p className="text-2xl font-bold text-gray-900 tabular-nums leading-none">{sharedClients.length}</p>

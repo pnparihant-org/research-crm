@@ -7,6 +7,7 @@ import {
 } from "@mui/x-data-grid";
 import { Chip, Tooltip, Box } from "@mui/material";
 import { useToast } from "@/components/ui/Toast";
+import { useFeature } from "@/components/layout/FeatureContext";
 
 interface Row {
   id: string;
@@ -176,6 +177,7 @@ export default function SubmissionsTable({
   const [exportPassword, setExportPassword] = useState("");
   const [exportShowPwd, setExportShowPwd] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const canExport = useFeature("export");
   const [isLimited, setIsLimited] = useState(false);
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
   const { toast } = useToast();
@@ -272,7 +274,11 @@ export default function SubmissionsTable({
     setExporting(true);
     try {
       const res = await fetch(exportEndpoint, { method: "POST" });
-      if (!res.ok) { toast("Export failed", "error"); return; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast(data.error ?? "Export failed", "error");
+        return;
+      }
       await triggerDownload(res);
     } catch {
       toast("Export failed — please try again", "error");
@@ -563,14 +569,14 @@ export default function SubmissionsTable({
                 </button>
               )}
               <span className="text-sm text-gray-500 hidden sm:inline">{filteredRows.length} / {allRows.length} rows</span>
-              <button
+              {canExport && <button
                 onClick={passwordProtectedExport ? () => { setExportModal(true); setExportPassword(""); setExportShowPwd(false); } : handleSimpleExport}
                 disabled={allRows.length === 0 || exporting}
                 className={`flex items-center gap-2 ${btnBg} disabled:cursor-not-allowed text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors`}
               >
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                 Export Excel
-              </button>
+              </button>}
             </div>
           </div>
         </div>

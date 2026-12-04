@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, fmtDateTime, fmtSize } from "@/lib/exportExcel";
 
 interface Report {
   _id: string;
@@ -121,9 +123,20 @@ export default function AdminReports() {
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
             {filteredReports.length} report{filteredReports.length !== 1 ? "s" : ""}
           </p>
+          <div className="flex items-center gap-3">
+          <ExportButton
+            disabled={filteredReports.length === 0}
+            onExport={() => exportToExcel(exportFilename("User Reports"), "User Reports", [
+              { header: "Uploaded By", value: (r: Report) => r.userName, width: 26 },
+              { header: "File Name", value: (r: Report) => r.filename, width: 44 },
+              { header: "Size", value: (r: Report) => fmtSize(r.size), width: 12 },
+              { header: "Uploaded At", value: (r: Report) => fmtDateTime(r.uploadedAt), width: 20 },
+            ], filteredReports)}
+          />
           <button onClick={fetchReports} className="text-xs text-brand-600 hover:text-brand-800 font-medium">
             Refresh
           </button>
+          </div>
         </div>
 
         {loading ? (

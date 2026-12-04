@@ -7,6 +7,8 @@ import {
 } from "@mui/x-data-grid";
 import { Chip, Tooltip, Box } from "@mui/material";
 import { useToast } from "@/components/ui/Toast";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename as buildExportFilename, SUBMISSION_COLUMNS } from "@/lib/exportExcel";
 
 interface Row {
   id: string;
@@ -436,6 +438,7 @@ export default function UserSubmissionsTable({
                 </select>
               )}
               <span className="text-sm text-gray-500 hidden sm:inline">{filteredRows.length} / {scopedRows.length} rows</span>
+              <ExportButton disabled={filteredRows.length === 0} onExport={() => exportToExcel(buildExportFilename(title), title, SUBMISSION_COLUMNS, filteredRows)} />
               {hasActiveFilter && (
                 <button
                   type="button"

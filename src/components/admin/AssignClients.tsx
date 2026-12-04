@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useToast } from "@/components/ui/Toast";
 import UserHistoryModal from "@/components/shared/UserHistoryModal";
+import ExportButton from "@/components/shared/ExportButton";
+import { exportToExcel, exportFilename, fmtDateTime } from "@/lib/exportExcel";
 
 interface ClientItem { _id: string; code: string; name: string }
 interface AssignedEntry { client: ClientItem; assignedByName: string; assignedAt: string }
@@ -150,9 +152,29 @@ export default function AssignClients() {
           <h2 className="text-base font-semibold text-gray-900">Assign Clients</h2>
           <p className="text-sm text-gray-500 mt-0.5">Each user sees only their assigned clients when filling a form.</p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-2xl font-bold text-gray-900 tabular-nums leading-none">{users.length}</p>
-          <p className="text-xs text-gray-400 mt-1">users</p>
+        <div className="flex items-center gap-4 shrink-0">
+          <ExportButton
+            disabled={filteredUsers.length === 0}
+            onExport={() => {
+              // One row per user–client assignment; users with none get a single blank row.
+              const rows = filteredUsers.flatMap((u) =>
+                u.assignedClients.length
+                  ? u.assignedClients.map((a) => ({ user: u.name, code: a.client.code, client: a.client.name, by: a.assignedByName, at: a.assignedAt }))
+                  : [{ user: u.name, code: "", client: "", by: "", at: "" }]
+              );
+              return exportToExcel(exportFilename("Assigned Clients"), "Assigned Clients", [
+                { header: "User", value: (r) => r.user, width: 26 },
+                { header: "Client Code", value: (r) => r.code, width: 14 },
+                { header: "Client", value: (r) => r.client, width: 36 },
+                { header: "Assigned By", value: (r) => r.by, width: 22 },
+                { header: "Assigned At", value: (r) => fmtDateTime(r.at), width: 20 },
+              ], rows);
+            }}
+          />
+          <div className="text-right">
+            <p className="text-2xl font-bold text-gray-900 tabular-nums leading-none">{users.length}</p>
+            <p className="text-xs text-gray-400 mt-1">users</p>
+          </div>
         </div>
       </div>
 
