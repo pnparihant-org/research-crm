@@ -24,7 +24,7 @@ const _GET = async (req: NextRequest) => {
   const users = await User.collection
     .find(
       { role: "user" },
-      { projection: { name: 1, email: 1, phone: 1, role: 1, designation: 1, dept: 1, assignedClients: 1, createdAt: 1, twoFactorEnabled: 1, isActive: 1 } }
+      { projection: { name: 1, email: 1, phone: 1, role: 1, designation: 1, dept: 1, assignedClients: 1, createdAt: 1, twoFactorEnabled: 1, twoFactorRequired: 1, isActive: 1 } }
     )
     .toArray();
 

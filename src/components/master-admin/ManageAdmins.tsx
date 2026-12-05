@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { DisabledBadge, StatusToggle } from "@/components/shared/StatusControls";
+import { TwoFactorActions, TwoFactorBadge, TwoFactorTarget } from "@/components/shared/TwoFactorControls";
 
 interface AdminUser {
   _id: string; name: string; email: string; phone?: string;
-  role: string; twoFactorEnabled: boolean; createdAt: string; isActive?: boolean;
+  role: string; twoFactorEnabled: boolean; twoFactorRequired?: boolean; createdAt: string; isActive?: boolean;
 }
 
 interface EmployeeUser {
@@ -38,6 +39,10 @@ export default function ManageAdmins() {
 
   // Enable / disable
   const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  function updateTwoFactor(next: TwoFactorTarget) {
+    setAdmins((prev) => prev.map((x) => x._id === next._id ? { ...x, twoFactorEnabled: !!next.twoFactorEnabled, twoFactorRequired: next.twoFactorRequired } : x));
+  }
 
   async function handleToggleActive(a: AdminUser) {
     const enable = a.isActive === false;
@@ -347,7 +352,7 @@ export default function ManageAdmins() {
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden sm:table-cell">Email</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Phone</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-gray-500 text-xs uppercase tracking-wide">2FA</th>
-                <th className="px-4 py-2.5 w-36" />
+                <th className="px-4 py-2.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -360,11 +365,10 @@ export default function ManageAdmins() {
                   <td className="px-4 py-3 text-gray-500 hidden sm:table-cell">{a.email}</td>
                   <td className="px-4 py-3 text-gray-400 text-xs hidden md:table-cell">{a.phone || "—"}</td>
                   <td className="px-4 py-3">
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${a.twoFactorEnabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
-                      {a.twoFactorEnabled ? "On" : "Off"}
-                    </span>
+                    <TwoFactorBadge target={a} />
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                    <TwoFactorActions target={a} onChange={updateTwoFactor} />
                     <StatusToggle isActive={a.isActive} busy={togglingId === a._id} onToggle={() => handleToggleActive(a)} />
                     <button
                       onClick={() => { setDemoteTarget(a); setDemoteConfirm(true); }}

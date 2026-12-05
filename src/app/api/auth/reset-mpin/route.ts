@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { auth } from "@/auth";
+import { flowUser } from "@/lib/twoFactor";
 import { withErrorHandler } from "@/lib/apiHandler";
 import { checkRateLimit } from "@/lib/rateLimiter";
 
@@ -10,10 +11,12 @@ const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 
 const _POST = async (req: NextRequest) => {
+  // MPIN runs before the 2FA step, so a session still waiting on 2FA is accepted here.
   const session = await auth();
-  if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const me = flowUser(session);
+  if (!me?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const rl = checkRateLimit(`mpin-reset:${session.user.id}`, MAX_ATTEMPTS, WINDOW_MS);
+  const rl = checkRateLimit(`mpin-reset:${me.id}`, MAX_ATTEMPTS, WINDOW_MS);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Too many incorrect attempts. Try again in ${Math.ceil((rl.retryAfterSeconds ?? 0) / 60)} minute(s).` },
@@ -26,7 +29,7 @@ const _POST = async (req: NextRequest) => {
   if (!/^\d{6}$/.test(mpin)) return NextResponse.json({ error: "MPIN must be 6 digits" }, { status: 400 });
 
   await connectDB();
-  const user = await User.findOne({ email: session.user.email }).select("loginOtp loginOtpExpiry");
+  const user = await User.findOne({ email: me.email }).select("loginOtp loginOtpExpiry");
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   if (!user.loginOtp || !user.loginOtpExpiry) {

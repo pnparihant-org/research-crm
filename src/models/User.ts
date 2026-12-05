@@ -16,6 +16,11 @@ export interface IUser extends Document {
   designation?: string | null;
   twoFactorSecret: string | null;
   twoFactorEnabled: boolean;
+  /** Admin has required 2FA for this person (they enrol at next login). */
+  twoFactorRequired: boolean;
+  /** One-time token proving a 2FA code was just verified; exchanged to unlock the session. */
+  twoFactorLoginNonce?: string | null;
+  twoFactorLoginNonceExpiry?: Date | null;
   assignedClients: IAssignedClient[];
   phone?: string | null;
   resetToken?: string | null;
@@ -48,6 +53,9 @@ const UserSchema = new Schema<IUser>(
     designation: { type: String, default: null },
     twoFactorSecret: { type: String, default: null },
     twoFactorEnabled: { type: Boolean, default: false },
+    twoFactorRequired: { type: Boolean, default: false },
+    twoFactorLoginNonce: { type: String, default: null },
+    twoFactorLoginNonceExpiry: { type: Date, default: null },
     assignedClients: { type: [AssignedClientSchema], default: [] },
     phone: { type: String, default: null },
     resetToken: { type: String, default: null },

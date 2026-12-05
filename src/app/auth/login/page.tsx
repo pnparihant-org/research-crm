@@ -1,10 +1,10 @@
 'use client'
 import { useState, useRef, useEffect } from 'react'
-import { signIn } from 'next-auth/react'
+import { signIn, useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 
 type LoginTab = 'client' | 'admin'
-type Step = 'credentials' | 'mpin' | 'set-mpin' | 'forgot-mpin' | 'reset-mpin' | 'forgot'
+type Step = 'credentials' | 'mpin' | 'set-mpin' | 'forgot-mpin' | 'reset-mpin' | 'forgot' | '2fa-setup' | '2fa-verify'
 
 function EyeIcon({ open }: { open: boolean }) {
   return open ? (
@@ -147,6 +147,9 @@ export default function LoginPage() {
   const submittingRef = useRef(false)
   const [activeTab, setActiveTab] = useState<LoginTab>('client')
   const [step, setStep] = useState<Step>('credentials')
+  const { update: updateSession } = useSession()
+  const [twoFaCode, setTwoFaCode] = useState('')
+  const [twoFaQr, setTwoFaQr] = useState<{ qrCode: string; secret: string } | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -218,7 +221,7 @@ export default function LoginPage() {
       }
 
       const session = await fetch('/api/auth/session').then((r) => r.json())
-      const role: string = session?.user?.role ?? 'user'
+      const role: string = (session?.user ?? session?.pending2fa)?.role ?? 'user'
       if (!TAB_CONFIG[activeTab].expectedRoles.includes(role)) {
         setError('This account does not have access to this login')
         setLoading(false)
@@ -240,6 +243,44 @@ export default function LoginPage() {
     }
   }
 
+  // After MPIN: if 2FA is needed, show setup (first time) or code entry; otherwise go in.
+  async function finishLogin() {
+    const st = await fetch('/api/2fa/status').then((r) => r.json()).catch(() => null)
+    if (st?.locked) {
+      setTwoFaCode('')
+      if (st.enrolled) { setStep('2fa-verify'); return }
+      setLoading(true)
+      const res = await fetch('/api/2fa/setup')
+      const data = await res.json().catch(() => ({}))
+      setLoading(false)
+      if (!res.ok) { setError(data.error ?? 'Could not start 2FA setup'); return }
+      setTwoFaQr({ qrCode: data.qrCode, secret: data.secret })
+      setStep('2fa-setup')
+      return
+    }
+    const s = await fetch('/api/auth/session').then((r) => r.json())
+    router.push(redirectForRole(s?.user?.role ?? 'user'))
+  }
+
+  async function handleVerify2fa(e: React.FormEvent) {
+    e.preventDefault()
+    if (twoFaCode.length < 6) return
+    setError('')
+    setLoading(true)
+    const res = await fetch('/api/2fa/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: twoFaCode }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) { setLoading(false); setTwoFaCode(''); setError(data.error ?? 'Incorrect code'); return }
+    // Exchange the one-time nonce to unlock the session, then go in.
+    const s = await updateSession({ twoFactorNonce: data.nonce })
+    setLoading(false)
+    if (!s?.user) { setError('Could not complete sign-in. Please try again.'); return }
+    router.push(redirectForRole(s.user.role ?? 'user'))
+  }
+
   async function handleVerifyMpin(e: React.FormEvent) {
     e.preventDefault()
     if (mpin.length < 6) return
@@ -255,8 +296,7 @@ export default function LoginPage() {
     setLoading(false)
     if (!res.ok) { setError(data.error ?? 'Incorrect MPIN'); return }
 
-    const s = await fetch('/api/auth/session').then((r) => r.json())
-    router.push(redirectForRole(s?.user?.role ?? 'user'))
+    await finishLogin()
   }
 
   async function handleSetMpin(e: React.FormEvent) {
@@ -275,8 +315,7 @@ export default function LoginPage() {
     setLoading(false)
     if (!res.ok) { setError(data.error ?? 'Failed to set MPIN'); return }
 
-    const s = await fetch('/api/auth/session').then((r) => r.json())
-    router.push(redirectForRole(s?.user?.role ?? 'user'))
+    await finishLogin()
   }
 
   async function handleSendResetOtp() {
@@ -309,8 +348,7 @@ export default function LoginPage() {
     setLoading(false)
     if (!res.ok) { setError(data.error ?? 'Failed to reset MPIN'); return }
 
-    const s = await fetch('/api/auth/session').then((r) => r.json())
-    router.push(redirectForRole(s?.user?.role ?? 'user'))
+    await finishLogin()
   }
 
   const cfg = TAB_CONFIG[activeTab]
@@ -358,6 +396,21 @@ export default function LoginPage() {
                   <h1 className="text-lg font-bold text-gray-900">Enter your MPIN</h1>
                   <p className="text-sm text-gray-500 mt-1">
                     Signed in as <span className="font-medium text-gray-700">{maskEmail(email)}</span>
+                  </p>
+                </>
+              ) : step === '2fa-setup' || step === '2fa-verify' ? (
+                <>
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-brand-50 mb-3">
+                    <svg className="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                  </div>
+                  <h1 className="text-lg font-bold text-gray-900">{step === '2fa-setup' ? 'Set up 2FA' : 'Two-factor authentication'}</h1>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {step === '2fa-setup'
+                      ? 'Your administrator requires an authenticator app for this account'
+                      : 'Enter the 6-digit code from your authenticator app'}
                   </p>
                 </>
               ) : step === 'set-mpin' ? (
@@ -510,6 +563,44 @@ export default function LoginPage() {
                     Forgot MPIN?
                   </button>
                 </div>
+              </form>
+            )}
+
+            {/* 2FA: first-time setup (scan QR, confirm with a code) */}
+            {step === '2fa-setup' && twoFaQr && (
+              <form onSubmit={handleVerify2fa} className="space-y-5">
+                <ol className="text-xs text-gray-600 space-y-1 list-decimal list-inside">
+                  <li>Open Google Authenticator, Microsoft Authenticator or similar.</li>
+                  <li>Scan this QR code (or type the key below).</li>
+                  <li>Enter the 6-digit code it shows.</li>
+                </ol>
+                <div className="flex flex-col items-center gap-2">
+                  <img src={twoFaQr.qrCode} alt="2FA QR code" className="w-44 h-44 rounded-lg border border-gray-200" />
+                  <code className="text-[11px] text-gray-500 break-all text-center select-all">{twoFaQr.secret}</code>
+                </div>
+                <PinBoxes value={twoFaCode} onChange={setTwoFaCode} ring={cfg.ring} />
+                <button
+                  type="submit"
+                  disabled={loading || twoFaCode.length < 6}
+                  className={`w-full ${cfg.btn} text-white font-semibold py-2.5 rounded-xl transition-all text-sm shadow-sm`}
+                >
+                  {loading ? <span className="flex items-center justify-center gap-2"><Spinner />Verifying…</span> : 'Turn on 2FA & continue'}
+                </button>
+              </form>
+            )}
+
+            {/* 2FA: code entry */}
+            {step === '2fa-verify' && (
+              <form onSubmit={handleVerify2fa} className="space-y-5">
+                <PinBoxes value={twoFaCode} onChange={setTwoFaCode} ring={cfg.ring} />
+                <button
+                  type="submit"
+                  disabled={loading || twoFaCode.length < 6}
+                  className={`w-full ${cfg.btn} text-white font-semibold py-2.5 rounded-xl transition-all text-sm shadow-sm`}
+                >
+                  {loading ? <span className="flex items-center justify-center gap-2"><Spinner />Verifying…</span> : 'Verify & sign in'}
+                </button>
+                <p className="text-xs text-center text-gray-400">Lost your phone? Ask the Master Admin to reset your 2FA.</p>
               </form>
             )}
 

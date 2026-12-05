@@ -1,25 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import { User } from "@/models/User";
+import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
 
-const _POST = async (req: NextRequest) => {
-  console.log("[2fa/disable] POST — incoming request");
+// 2FA is controlled by the Master Admin (Manage Users / Manage Admins → Reset 2FA).
+// People can no longer switch it off for themselves, which would bypass a requirement.
+const _POST = async () => {
   const session = await auth();
-  if (!session?.user) {
-    console.log("[2fa/disable] FAIL — unauthorized");
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  await connectDB();
-  await User.findByIdAndUpdate(session.user.id, {
-    twoFactorEnabled: false,
-    twoFactorSecret: null,
-  });
-
-  console.log(`[2fa/disable] 2FA disabled for user=${session.user.email}`);
-  return NextResponse.json({ success: true });
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ error: "2FA can only be reset by the Master Admin" }, { status: 403 });
 };
 
 export const POST = withErrorHandler(_POST);

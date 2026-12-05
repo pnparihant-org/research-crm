@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import UserHistoryModal from "@/components/shared/UserHistoryModal";
 import { DisabledBadge, StatusToggle } from "@/components/shared/StatusControls";
+import { TwoFactorActions, TwoFactorBadge, TwoFactorTarget } from "@/components/shared/TwoFactorControls";
 
 const DESIGNATIONS = [
   { group: "Research Dept", options: ["Director of Equity Research", "Executive Vice President - Institutional Equity Sales", "Sr Equity Research Analyst", "Equity Research Analyst", "Institutional Equity Sales Manager", "Equity Research Associate", "Sr Manager Sales", "Buy Side Person", "Intern"] },
@@ -19,6 +20,8 @@ interface UserRow {
   designation?: string;
   dept?: "research" | "institution" | null;
   isActive?: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorRequired?: boolean;
   createdAt: string;
 }
 
@@ -71,6 +74,10 @@ export default function ManageUsers() {
 
   // Enable / disable
   const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  function updateTwoFactor(next: TwoFactorTarget) {
+    setUsers((prev) => prev.map((x) => x._id === next._id ? { ...x, twoFactorEnabled: next.twoFactorEnabled, twoFactorRequired: next.twoFactorRequired } : x));
+  }
 
   async function handleToggleActive(u: UserRow) {
     const next = u.isActive === false;
@@ -504,6 +511,7 @@ export default function ManageUsers() {
                     <tr key={u._id} onClick={() => setHistoryTarget(u)} className="hover:bg-gray-50 transition-colors cursor-pointer" title="View submission history">
                       <td className="px-4 py-3">
                         <p className="font-medium text-gray-900 leading-snug">{u.name}<DisabledBadge isActive={u.isActive} /></p>
+                        <div className="mt-1"><TwoFactorBadge target={u} /></div>
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs break-all">{u.email}</td>
                       <td className="px-4 py-3">
@@ -522,6 +530,7 @@ export default function ManageUsers() {
                           <button onClick={(e) => { e.stopPropagation(); openEdit(u); }} className="text-xs text-brand-500 hover:text-brand-700 font-medium hover:underline transition-colors whitespace-nowrap">Edit</button>
                           <button onClick={(e) => { e.stopPropagation(); setResetMpinTarget(u); }} className="text-xs text-amber-500 hover:text-amber-700 font-medium hover:underline transition-colors whitespace-nowrap">Reset MPIN</button>
                           <StatusToggle isActive={u.isActive} busy={togglingId === u._id} onToggle={() => handleToggleActive(u)} />
+                          <TwoFactorActions target={u} onChange={updateTwoFactor} />
                           <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(u); }} className="text-xs text-red-400 hover:text-red-600 font-medium hover:underline transition-colors whitespace-nowrap">Delete</button>
                         </div>
                       </td>
@@ -537,6 +546,7 @@ export default function ManageUsers() {
                 <div key={u._id} onClick={() => setHistoryTarget(u)} className="px-4 py-3 space-y-1 cursor-pointer active:bg-gray-50">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-semibold text-gray-900 text-sm">{u.name}<DisabledBadge isActive={u.isActive} /></p>
+                    <TwoFactorBadge target={u} />
                     {u.dept && <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${DEPT_STYLE[u.dept]}`}>{DEPT_LABEL[u.dept]}</span>}
                   </div>
                   <p className="text-xs text-gray-500 break-all">{u.email}</p>
@@ -548,6 +558,7 @@ export default function ManageUsers() {
                     <button onClick={(e) => { e.stopPropagation(); openEdit(u); }} className="text-xs text-brand-500 hover:text-brand-700 font-medium hover:underline transition-colors">Edit</button>
                     <button onClick={(e) => { e.stopPropagation(); setResetMpinTarget(u); }} className="text-xs text-amber-500 hover:text-amber-700 font-medium hover:underline transition-colors">Reset MPIN</button>
                     <StatusToggle isActive={u.isActive} busy={togglingId === u._id} onToggle={() => handleToggleActive(u)} />
+                    <TwoFactorActions target={u} onChange={updateTwoFactor} />
                     <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(u); }} className="text-xs text-red-400 hover:text-red-600 font-medium hover:underline transition-colors">Delete</button>
                   </div>
                 </div>
