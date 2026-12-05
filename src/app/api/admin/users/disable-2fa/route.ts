@@ -11,7 +11,8 @@ const _POST = async (req: NextRequest) => {
     console.log("[admin/users/disable-2fa] FAIL — unauthorized");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!["admin", "master_admin"].includes(session.user.role as string)) {
+  // 2FA changes are Master Admin only (see /api/admin/users/two-factor).
+  if (session.user.role !== "master_admin") {
     console.log(`[admin/users/disable-2fa] FAIL — forbidden, role=${session.user.role}`);
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -29,11 +30,7 @@ const _POST = async (req: NextRequest) => {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  // master_admin can disable for anyone; admin can only disable for role=user
-  if (session.user.role === "admin" && target.role !== "user") {
-    console.log(`[admin/users/disable-2fa] FAIL — admin cannot disable 2FA for role=${target.role}`);
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  // (Master Admin only — checked above.)
 
   await User.findByIdAndUpdate(userId, { twoFactorEnabled: false, twoFactorSecret: null });
   console.log(`[admin/users/disable-2fa] 2FA disabled for userId=${userId} (${target.email}) by ${session.user.email}`);

@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { withErrorHandler } from "@/lib/apiHandler";
 import { logAction } from "@/lib/auditLog";
 import { getRoleFeatures, requireFeature, saveRoleFeatures } from "@/lib/featureSettings";
-import { FEATURES, ROLES, ROLE_LABEL } from "@/lib/tabRegistry";
+import { FEATURES, ROLES, ROLE_LABEL, resolveRoleFeatures } from "@/lib/tabRegistry";
 
 const _GET = async () => {
   const session = await auth();
@@ -20,7 +20,13 @@ const _PUT = async (req: NextRequest) => {
 
   const body = await req.json();
   const before = await getRoleFeatures();
-  const saved = await saveRoleFeatures(body?.roleFeatures, session!.user.email);
+
+  // Rows marked masterOnly (e.g. Require 2FA) keep their current values unless a Master Admin saves.
+  const incoming = resolveRoleFeatures(body?.roleFeatures);
+  if (session!.user.role !== "master_admin") {
+    for (const role of ROLES) for (const f of FEATURES) if (f.masterOnly) incoming[role][f.id] = before[role][f.id];
+  }
+  const saved = await saveRoleFeatures(incoming, session!.user.email);
 
   // Audit trail: list what changed per role.
   const changes: string[] = [];

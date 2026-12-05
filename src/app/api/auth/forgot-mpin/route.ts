@@ -4,14 +4,17 @@ import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { sendLoginOtpEmail } from "@/lib/mailer";
 import { auth } from "@/auth";
+import { flowUser } from "@/lib/twoFactor";
 import { withErrorHandler } from "@/lib/apiHandler";
 
 const _POST = async (req: NextRequest) => {
+  // MPIN runs before the 2FA step, so a session still waiting on 2FA is accepted here.
   const session = await auth();
-  if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const me = flowUser(session);
+  if (!me?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   await connectDB();
-  const user = await User.findOne({ email: session.user.email }).select("email name loginOtp loginOtpExpiry");
+  const user = await User.findOne({ email: me.email }).select("email name loginOtp loginOtpExpiry");
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const now = new Date();

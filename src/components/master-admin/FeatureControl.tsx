@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useToast } from "@/components/ui/Toast";
 import {
   FEATURES,
@@ -24,7 +25,7 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
       role="switch"
       aria-checked={on}
       aria-label={label}
-      title={disabled ? "Always on" : label}
+      title={disabled ? "Locked" : label}
       disabled={disabled}
       onClick={onChange}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
@@ -41,6 +42,9 @@ const same = (a: RoleFeatures, b: RoleFeatures) => ROLES.every((r) => FEATURES.e
 export default function FeatureControl() {
   const { toast } = useToast();
   const router = useRouter();
+  const isMaster = useSession().data?.user?.role === "master_admin";
+  // Locked switch: always-on features, and Master-Admin-only rows for anyone else.
+  const cannotEdit = (f: FeatureDef, role: TabRole) => isLocked(f, role) || (!!f.masterOnly && !isMaster);
   const [saved, setSaved] = useState<RoleFeatures>(defaultRoleFeatures);
   const [draft, setDraft] = useState<RoleFeatures>(defaultRoleFeatures);
   const [loading, setLoading] = useState(true);
@@ -62,14 +66,14 @@ export default function FeatureControl() {
   const dirty = useMemo(() => !same(draft, saved), [draft, saved]);
 
   function toggle(role: TabRole, f: FeatureDef) {
-    if (isLocked(f, role)) return;
+    if (cannotEdit(f, role)) return;
     setDraft((prev) => ({ ...prev, [role]: { ...prev[role], [f.id]: !prev[role][f.id] } }));
   }
 
   function setColumn(role: TabRole, on: boolean) {
     setDraft((prev) => {
       const next = { ...prev[role] };
-      for (const f of FEATURES) if (!isLocked(f, role)) next[f.id] = on;
+      for (const f of FEATURES) if (!cannotEdit(f, role) && f.bulkToggle !== false) next[f.id] = on;
       return { ...prev, [role]: next };
     });
   }
@@ -168,6 +172,7 @@ export default function FeatureControl() {
                     <div className="min-w-0">
                       <p className="font-medium text-gray-900">{f.label}</p>
                       <p className="text-xs text-gray-500">{f.description}</p>
+                      {f.masterOnly && <p className="text-[11px] font-medium text-amber-700">Master Admin only</p>}
                     </div>
                   </div>
                 </td>
@@ -176,7 +181,7 @@ export default function FeatureControl() {
                     <div className="flex justify-center">
                       <Switch
                         on={draft[role][f.id]}
-                        disabled={isLocked(f, role)}
+                        disabled={cannotEdit(f, role)}
                         onChange={() => toggle(role, f)}
                         label={`${draft[role][f.id] ? "Disable" : "Enable"} ${f.label} for ${ROLE_LABEL[role]}`}
                       />

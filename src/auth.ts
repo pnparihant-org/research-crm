@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { ActionLog } from "@/models/ActionLog";
 import { isActiveDoc } from "@/lib/status";
+import { isTwoFactorRequired } from "@/lib/twoFactor";
 
 class AccountDisabledError extends CredentialsSignin {
   code = "account_disabled";
@@ -78,6 +79,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             dept: user.dept ?? null,
             twoFactorEnabled: user.twoFactorEnabled,
             twoFactorVerified: false,
+            // Session stays locked until an authenticator code is entered (see jwt/session callbacks).
+            twoFactorPending: await isTwoFactorRequired(user, user.role ?? "user"),
           };
         } catch (err) {
           if (err instanceof AccountDisabledError) throw err;
@@ -96,6 +99,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.dept = (user as { dept?: "research" | "institution" | null }).dept ?? null;
         token.twoFactorEnabled = (user as { twoFactorEnabled?: boolean }).twoFactorEnabled ?? false;
         token.twoFactorVerified = false;
+        token.twoFactorPending = (user as { twoFactorPending?: boolean }).twoFactorPending ?? false;
         token.lastActiveSync = Date.now();
       } else if (token.id) {
         const lastSync = (token.lastActiveSync as number | undefined) ?? 0;
@@ -107,25 +111,68 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             const current = await User.findOneAndUpdate(
               { _id: token.id },
               { $set: { lastActiveAt: new Date() } },
-              { projection: { isActive: 1 } }
-            ).lean<{ isActive?: boolean }>();
+              { projection: { isActive: 1, role: 1, twoFactorEnabled: 1, twoFactorRequired: 1 } }
+            ).lean<{ isActive?: boolean; role?: string; twoFactorEnabled?: boolean; twoFactorRequired?: boolean }>();
             // Account deleted or disabled by Master Admin → end the session.
             if (!current || !isActiveDoc(current)) {
               console.log(`[auth] jwt callback — ending session for disabled/removed user id=${token.id}`);
               return null;
+            }
+            // 2FA newly required (for this person or their role) → lock the session until a code is entered.
+            if (!token.twoFactorVerified) {
+              const required = await isTwoFactorRequired(current, current.role ?? (token.role as string));
+              if (required && !token.twoFactorPending) {
+                console.log(`[auth] jwt callback — 2FA now required, locking session id=${token.id}`);
+                token.twoFactorPending = true;
+              } else if (!required && token.twoFactorPending) {
+                // Requirement removed while waiting (and not enrolled) → don't leave them stuck.
+                console.log(`[auth] jwt callback — 2FA no longer required, unlocking session id=${token.id}`);
+                token.twoFactorPending = false;
+              }
             }
           } catch (err) {
             console.error("[auth] jwt callback — failed to update lastActiveAt:", err);
           }
         }
       }
-      if (trigger === "update" && session?.twoFactorVerified) {
-        console.log(`[auth] jwt callback — 2FA verified update for token id=${token.id}`);
-        token.twoFactorVerified = true;
+      // Unlock after a 2FA code: the client passes the one-time nonce issued by /api/2fa/verify.
+      // A client can't just claim "verified" — the nonce must match the DB and not be expired.
+      if (trigger === "update" && typeof session?.twoFactorNonce === "string" && token.id) {
+        try {
+          await connectDB();
+          const consumed = await User.findOneAndUpdate(
+            { _id: token.id, twoFactorLoginNonce: session.twoFactorNonce, twoFactorLoginNonceExpiry: { $gt: new Date() } },
+            { $set: { twoFactorLoginNonce: null, twoFactorLoginNonceExpiry: null } },
+            { projection: { _id: 1, twoFactorEnabled: 1 } }
+          ).lean<{ twoFactorEnabled?: boolean }>();
+          if (consumed) {
+            console.log(`[auth] jwt callback — 2FA verified, unlocking session id=${token.id}`);
+            token.twoFactorVerified = true;
+            token.twoFactorPending = false;
+            token.twoFactorEnabled = true;
+          } else {
+            console.log(`[auth] jwt callback — rejected invalid/expired 2FA nonce for id=${token.id}`);
+          }
+        } catch (err) {
+          console.error("[auth] jwt callback — 2FA nonce check failed:", err);
+        }
       }
       return token;
     },
     async session({ session, token }) {
+      if (token.twoFactorPending) {
+        // Locked until 2FA: expose the identity only as `pending2fa` so pages/APIs see no user.
+        session.pending2fa = {
+          id: token.id as string,
+          email: (token.email as string) ?? "",
+          name: (token.name as string) ?? "",
+          role: token.role as "user" | "admin" | "master_admin",
+        };
+        // Must be an explicit `undefined`, not deleted: next-auth's server-side auth() wraps this
+        // callback as `{ user: token, ...session }`, so a missing key would fall back to the raw token.
+        (session as { user?: unknown }).user = undefined;
+        return session;
+      }
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as "user" | "admin" | "master_admin";

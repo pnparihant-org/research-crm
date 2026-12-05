@@ -5,7 +5,7 @@ import { getEnabledFeatures } from "@/lib/featureSettings";
 
 export default async function AdminPage() {
   const session = await auth();
-  if (!session) redirect("/auth/login");
+  if (!session?.user) redirect("/auth/login"); // no user = signed out or waiting on 2FA
   if (session.user.role !== "admin") redirect("/dashboard");
 
   const enabledFeatures = await getEnabledFeatures("admin");

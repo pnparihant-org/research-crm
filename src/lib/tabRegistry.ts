@@ -33,6 +33,7 @@ export type FeatureId =
   | "action-logs"
   | "security"
   | "export"
+  | "require-2fa"
   | "feature-control";
 
 export interface FeatureDef {
@@ -45,6 +46,10 @@ export interface FeatureDef {
   lockedFor?: TabRole[];
   /** false = a capability (e.g. Export) rather than a screen; it gets no sidebar entry. */
   sidebar?: boolean;
+  /** false = skipped by the "All on / All off" buttons (security policies). */
+  bulkToggle?: boolean;
+  /** Only a Master Admin may change this row, even if another role has Feature Control. */
+  masterOnly?: boolean;
 }
 
 export const FEATURES: FeatureDef[] = [
@@ -65,6 +70,7 @@ export const FEATURES: FeatureDef[] = [
   { id: "action-logs", label: "Action Logs", description: "Audit trail of all actions", defaultRoles: ["master_admin"] },
   { id: "security", label: "Security", description: "Change password", defaultRoles: ["user", "admin", "master_admin"] },
   { id: "export", label: "Export to Excel", description: "Export Excel buttons on every section (not a sidebar item)", defaultRoles: ["user", "admin", "master_admin"], sidebar: false },
+  { id: "require-2fa", label: "Require 2FA", description: "Everyone in this role must sign in with an authenticator code after MPIN", defaultRoles: [], sidebar: false, bulkToggle: false, masterOnly: true },
   { id: "feature-control", label: "Feature Control", description: "Switch features on/off per role", defaultRoles: ["master_admin"], lockedFor: ["master_admin"] },
 ];
 

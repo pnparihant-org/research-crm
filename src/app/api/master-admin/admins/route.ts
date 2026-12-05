@@ -19,7 +19,7 @@ const _GET = async (req: NextRequest) => {
   if (featureDenied) return featureDenied;
 
   await connectDB();
-  const admins = await User.find({ role: "admin" }, "name email phone role createdAt twoFactorEnabled isActive").lean();
+  const admins = await User.find({ role: "admin" }, "name email phone role createdAt twoFactorEnabled twoFactorRequired isActive").lean();
   const masked = admins.map((a) => ({ ...a, isActive: a.isActive !== false, email: maskEmail(a.email), phone: maskPhone(a.phone) }));
   console.log(`[master-admin/admins] GET — returned ${admins.length} admins`);
   return NextResponse.json(masked);
